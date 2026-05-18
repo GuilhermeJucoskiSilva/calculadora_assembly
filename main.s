@@ -110,12 +110,20 @@ le_operador:
     push %rbp
     mov %rsp, %rbp
 
+    push %rdi # ACho que não precisa desses pushs e pops, a gente quase não usa rdi e rsi
+    push %rsi
+
     mov $msg_operador, %rdi
     call printf
-    
+
     mov $fmt_operador, %rdi
     mov $operador, %rsi
     call scanf
+
+    mov operador, %rbx
+
+    pop %rsi
+    pop %rdi
 
     mov %rbp, %rsp
     pop %rbp
@@ -133,23 +141,111 @@ le_operando:
     push %rbp
     mov %rsp, %rbp
 
+    push %rdi
+    push %rsi
+
     mov $msg_operando, %rdi
     call printf
 
-    mov $fmt_operando, %rdi
-    mov %rbx, %rsi
+    movq $fmt_operando, %rdi
+    movq $operando, %rsi
     call scanf
+
+    movsd operando, %xmm0
+
+    pop %rsi
+    pop %rdi
 
     mov %rbp, %rsp
     pop %rbp
     ret
 
-# Calcula a soma entre dois operandos e armazena em %rax
-adicao:
+veri_soma:
+
+    cmp $43, %rbx # Verifica se o sinal é + pela tabela ascii
+    je prep_soma
+    jmp veri_sub
+
+prep_soma:
+
+    movsd %xmm0, operando # Salva o valor atual de %xmm0 na memória temporariamente
+    fldl operando
+    
+    call le_operando2
+    
+    fstpl operando # Desempilha o 1º operando st(0) direto para a memória
+    movsd operando, %xmm0 # Recupera o valor da memória de volta para o %xmm0
+    
+    call soma
+    call print_double
+    jmp encerra # depois pular para o print
+
+veri_sub:
+
+    cmp $45, %rbx # Verifica se o sinal é + pela tabela ascii
+    je prep_sub
+    jmp prox_veri
+
+prep_sub:
+    
+    movsd %xmm0, operando
+    fldl operando
+    
+    call le_operando2
+    
+    fstpl operando 
+    movsd operando, %xmm0 
+    
+    call subtracao
+    call print_double
+    jmp encerra
+
+prox_veri:
+encerra:
+    pop %rcx
+    pop %rbx
+
+    mov %rbp, %rsp
+    pop %rbp
+    ret
+
+# Realiza o print do valor que está em %xmm0
+print_double:
+    
+    push %rbp
+    mov %rsp, %rbp
+    
+    movq $resultado_f, %rdi
+    mov $1, %rax # Passa para a funcao printf quantos valores float/double serao mostrados
+    call printf
+
+    mov %rbp, %rsp
+    pop %rbp
+    ret 
 
 
-# Calcula a subtração entre dois operandos e armazena em %rax
+# Calcula a soma entre dois operandos em %xmm0 e %xmm1 e armazena em %xmm0
+soma:
+    push %rbp
+    mov %rsp, %rbp
+
+    addsd %xmm1, %xmm0    # %xmm0 = %xmm0 + %xmm1
+
+    mov %rbp, %rsp
+    pop %rbp
+    ret                   
+
+# Calcula a subtração entre dois operandos em %xmm0 e %xmm1 e armazena em %xmm0
 subtracao:
+    push %rbp
+    mov %rsp, %rbp
+
+    subsd %xmm1, %xmm0  # %xmm0 = %xmm0 - %xmm1
+
+    mov %rbp, %rsp
+    pop %rbp
+    ret
+
 
 # Calcula a multiplicação entre dois operandos e armazena em %rax
 multiplicacao:
@@ -249,3 +345,28 @@ prox_primo_fim:
 
 # Exibe um erro que está em %rdi e reinicia a calculadora
 erro:
+# Lê um operando e guarda em %xmm1
+le_operando2:
+    push %rbp
+    mov %rsp, %rbp
+
+    push %rdi
+    push %rsi
+
+    mov $msg_operando2, %rdi
+    call printf
+
+    movq $fmt_operando, %rdi
+    movq $operando2, %rsi
+    call scanf
+
+    movsd operando2, %xmm1
+
+    pop %rsi
+    pop %rdi
+
+    mov %rbp, %rsp
+    pop %rbp
+    ret
+
+
