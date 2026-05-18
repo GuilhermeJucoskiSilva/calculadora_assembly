@@ -162,8 +162,18 @@ veri_sub:
     jmp prox_veri
 
 prep_sub:
-    call le_operando
+    
+    movsd %xmm0, operando
+    fldl operando
+    
+    call le_operando2
+    
+    fstpl operando 
+    movsd operando, %xmm0 
+    
     call subtracao
+    call print_double
+    jmp encerra
 
 prox_veri:
 encerra:
@@ -200,24 +210,16 @@ soma:
     pop %rbp
     ret                   
 
-# Calcula a subtração entre dois operandos em %rcx e %rdx e armazena em %rax
+# Calcula a subtração entre dois operandos em %xmm0 e %xmm1 e armazena em %xmm0
 subtracao:
     push %rbp
     mov %rsp, %rbp
 
-    push %rcx
-    push %rdx
-
-    sub %rdx, %rcx
-    
-    xor %rax, %rax
-    mov %rcx, %rax
-
-    pop %rdx
-    pop %rcx
+    subsd %xmm1, %xmm0  # %xmm0 = %xmm0 - %xmm1
 
     mov %rbp, %rsp
     pop %rbp
+    ret
 
 # Calcula a multiplicação entre dois operandos em %rcx e %rdx e armazena em %rax
 multiplicacao:
@@ -256,5 +258,4 @@ log:
 
 
 primo:
-
 
