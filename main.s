@@ -72,9 +72,9 @@ loop_operador:
     # IFs 
 
     cmp $'+', %al
-    je adicao
+    je prep_soma
     cmp $'-', %al
-    je subtracao
+    je prep_sub
     cmp $'*', %al
     je multiplicacao
     cmp $'/', %al
@@ -98,9 +98,44 @@ loop_operador:
     mov $errooperador, %rdi
     call printf
     jmp loop_operador
-calculadora_fim:
-    mov %rax, %rsi
+
+prep_soma:
+    # O primeiro operando já está a salvo na variável 'operando'
+    call le_operando2       # Pede o segundo operando (já vai para %xmm1)
+
+    movsd operando, %xmm0   # Carrega o primeiro operando da memória para %xmm0
+
+    call soma               # Faz %xmm0 = %xmm0 + %xmm1
+    call print_double
+    jmp calculadora_fim 
+
+prep_sub:
+    call le_operando2       # Pede o segundo operando (já vai para %xmm1)
+
+    movsd operando, %xmm0   # Carrega o primeiro operando da memória para %xmm0
+
+    call subtracao          # Faz %xmm0 = %xmm0 - %xmm1
+    call print_double
+    jmp calculadora_fim
+
+prep_fatorial:
+    call fatorial
+    mov %rax, %rsi       
+    mov $resultado_i, %rdi
+    xor %rax, %rax
     call printf
+    jmp calculadora_fim
+
+prep_prox_primo:
+    call prox_primo
+    mov %rax, %rsi       
+    mov $resultado_i, %rdi
+    xor %rax, %rax
+    call printf
+    jmp calculadora_fim
+
+calculadora_fim:
+
     mov %rbp, %rsp
     pop %rbp
     ret
@@ -131,9 +166,13 @@ le_operador:
 
 # Converte o valor de st(0) para inteiro e guarda em %rbx
 converte_float2int:
+    push %rbp
+    mov %rsp, %rbp
     fstpl aux
     movsd aux, %xmm0
     cvttsd2si %xmm0, %rbx
+    mov %rbp, %rsp
+    pop %rbp
     ret
 
 # Lê um operando e guarda no endereço guardado em %rbx
@@ -155,55 +194,6 @@ le_operando:
 
     pop %rsi
     pop %rdi
-
-    mov %rbp, %rsp
-    pop %rbp
-    ret
-
-veri_soma:
-
-    cmp $43, %rbx # Verifica se o sinal é + pela tabela ascii
-    je prep_soma
-    jmp veri_sub
-
-prep_soma:
-
-    movsd %xmm0, operando # Salva o valor atual de %xmm0 na memória temporariamente
-    fldl operando
-    
-    call le_operando2
-    
-    fstpl operando # Desempilha o 1º operando st(0) direto para a memória
-    movsd operando, %xmm0 # Recupera o valor da memória de volta para o %xmm0
-    
-    call soma
-    call print_double
-    jmp encerra # depois pular para o print
-
-veri_sub:
-
-    cmp $45, %rbx # Verifica se o sinal é + pela tabela ascii
-    je prep_sub
-    jmp prox_veri
-
-prep_sub:
-    
-    movsd %xmm0, operando
-    fldl operando
-    
-    call le_operando2
-    
-    fstpl operando 
-    movsd operando, %xmm0 
-    
-    call subtracao
-    call print_double
-    jmp encerra
-
-prox_veri:
-encerra:
-    pop %rcx
-    pop %rbx
 
     mov %rbp, %rsp
     pop %rbp
@@ -268,10 +258,7 @@ arranjo:
 
 # Calcula o fatorial do operando armazena em %rax
 # Os operadores devem ser inteiros e não negativos
-prep_fatorial:
-    call fatorial
-    mov $resultado_i, %rdi
-    jmp calculadora_fim
+
 fatorial:
     push %rbp
     mov %rsp, %rbp
@@ -306,10 +293,7 @@ logaritmo:
 
 
 # Encontra o próximo primo do operando. Retorna em %rax o valor
-prep_prox_primo:
-    call prox_primo
-    mov $resultado_i, %rdi
-    jmp calculadora_fim
+
 prox_primo:
     push %rbp
     mov %rsp, %rbp
