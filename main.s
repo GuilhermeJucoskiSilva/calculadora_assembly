@@ -3,7 +3,7 @@
 .bss
     .comm   operando, 8 # Double ou Quad
     .comm   operador, 1 # char
-    .comm   operando2, 8 # Double Double ou Quad
+    .comm   operando2, 8 # Double ou Quad
     .comm   aux, 8 # Variável auxiliar para mover valores da pilha de float para xmm
     .comm   confirmacao, 1
 
@@ -76,9 +76,9 @@ loop_operador:
     cmp $'-', %al
     je prep_sub
     cmp $'*', %al
-    je multiplicacao
+    je prep_mult
     cmp $'/', %al
-    je divisao
+    je prep_div
     cmp $'^', %al
     je exponenciacao
     cmp $'c', %al
@@ -117,6 +117,35 @@ prep_sub:
     call subtracao          # Faz %xmm0 = %xmm0 - %xmm1
     call print_double
     jmp calculadora_fim
+
+prep_mult:
+    call le_operando2
+
+    movsd operando, %xmm0 # Carrega o primeiro operando da memória para %xmm0
+    call multiplicacao
+    call print_double
+    jmp calculadora_fim 
+    
+
+prep_div:
+    call le_operando2
+
+    movsd operando, %xmm0
+
+    xor %rax, %rax
+    call divisao
+    cmp $1, %rax
+    je p_errodiv
+
+    call print_double
+    jmp calculadora_fim
+
+p_errodiv:
+    
+    movq $errodivisao, %rdi
+    call printf
+    jmp calculadora_fim
+
 
 prep_fatorial:
     call fatorial
@@ -175,7 +204,7 @@ converte_float2int:
     pop %rbp
     ret
 
-# Lê um operando e guarda no endereço guardado em %rbx
+# Lê um operando e guarda no endereço guardado em %xmm0
 le_operando:
     push %rbp
     mov %rsp, %rbp
@@ -228,7 +257,7 @@ soma:
 # Calcula a subtração entre dois operandos em %xmm0 e %xmm1 e armazena em %xmm0
 subtracao:
     push %rbp
-    mov %rsp, %rbp
+    movq %rsp, %rbp
 
     subsd %xmm1, %xmm0  # %xmm0 = %xmm0 - %xmm1
 
@@ -237,13 +266,44 @@ subtracao:
     ret
 
 
-# Calcula a multiplicação entre dois operandos e armazena em %rax
+# Calcula a multiplicação entre dois operandos e armazena em %xmm0
 multiplicacao:
+    push %rbp
+    movq %rsp, %rbp
+
+    mulsd %xmm1, %xmm0  # %xmm0 = %xmm0 * %xmm1
+
+    movq %rbp, %rsp
+    pop %rbp
+    ret
 
 
-# Calcula a divisão entre dois operandos e armazena em %rax
+# Calcula a divisão entre dois operandos e armazena em %xmm0
 # O divisor não pode ser 0
 divisao:
+    push %rbp
+    movq %rsp, %rbp
+    
+    # Cria um registrador temporário zerado para comparar com %xmm1 (divisor)
+    xorpd %xmm2, %xmm2
+    ucomisd %xmm2, %xmm1    # Compara o divisor (%xmm1) com 0.0 (%xmm2)
+    je erro_div             # Se for igual a 0, pula para o erro
+
+    divsd %xmm1, %xmm0      # %xmm0 = %xmm0 / %xmm1
+    movq $0, %rax           # Código de sucesso
+
+    
+   
+    jmp final_div
+erro_div:
+    
+    movq $1, %rax #usado como código de erro
+    
+
+final_div:
+    movq %rbp, %rsp
+    pop %rbp
+    ret
 
 # Calcula a exponenciação entre dois operandos e armazena em %rax
 exponenciacao:
