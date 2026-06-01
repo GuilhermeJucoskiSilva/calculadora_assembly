@@ -90,7 +90,7 @@ loop_operador:
     cmp $'i', %al
     je inverso
     cmp $'r', %al
-    je raiz
+    je prep_raiz
     cmp $'l', %al
     je logaritmo
     cmp $'p', %al
@@ -146,6 +146,19 @@ p_errodiv:
     call printf
     jmp calculadora_fim
 
+prep_raiz:
+    movsd operando, %xmm0   # Carrega o operando para o %xmm0
+    xor %rax, %rax
+    call raiz
+    cmp $1, %rax
+    je p_erroraiz  
+    call print_double
+    jmp calculadora_fim 
+p_erroraiz:
+    movq $erroopnegativo, %rdi
+    xor %rax, %rax          # Zera rax antes do printf
+    call printf
+    jmp calculadora_fim
 
 prep_fatorial:
     call fatorial
@@ -344,8 +357,38 @@ fim_loop_fat:
 # O valor não pode ser 0
 inverso:
 
-# Calcula a raiz quadrada do operando e armazena em %rax
+# Calcula a raiz quadrada do operando em %xmm0 e armazena em %xmm0
+# Retorna 0 em %rax se sucesso, ou 1 se o operando for negativo
 raiz:
+    push %rbp
+    mov %rsp, %rbp
+
+    # versão xmm
+    #xorpd %xmm1, %xmm1     
+    #ucomisd %xmm1, %xmm0   # Compara %xmm0 (operando) com %xmm1 (0.0)
+    #jb erro_raiz            
+    #sqrtsd %xmm0, %xmm0    # %xmm0 = raiz_quadrada(%xmm0)
+    
+    fldl operando
+    fldz
+    FCOM %st(1)
+    fadd %st(1) # soma para não ter que usar o store
+    jb erro_raiz
+    fsqrt #st(0) = sqrt(st(0))
+    movq $0, %rax           # Código de sucesso
+    fstpl aux
+    movsd aux, %xmm0
+    jmp final_raiz
+    mov $0, %rax           # Código de sucesso
+    jmp final_raiz
+
+erro_raiz:
+    mov $1, %rax           # Código de erro
+
+final_raiz:
+    mov %rbp, %rsp
+    pop %rbp
+    ret
 
 # Calcula o logarítmo entre dois operandos e armazena em %rax
 # Add restrição
