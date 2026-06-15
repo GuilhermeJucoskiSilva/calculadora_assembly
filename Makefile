@@ -8,7 +8,7 @@ all: $(TARGET)
 
 
 $(TARGET): $(SRC)
-	$(CC) $(SRC) -o $(TARGET) $(CFLAGS)
+	$(CC) $(SRC) -o $(TARGET) $(CFLAGS) -g
 
 
 clean:

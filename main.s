@@ -3,8 +3,6 @@
 .bss
     .comm   operando, 8 # Double ou Quad
     .comm   operador, 1 # char
-    .comm   operando2, 8 # Double ou Quad
-    .comm   aux, 8 # Variável auxiliar para mover valores da pilha de float para xmm
     .comm   confirmacao, 1
 
 .section .rodata
@@ -15,12 +13,11 @@
     errolog: .asciz "Erro! Logaritmando deve ser > 0\n"
     errologbase: .asciz "Erro! A base deve ser > 0 e != 1\n"
     errooperador: .asciz "Erro! Operador inválido, tente novamente!\n"
-    
+
 .data
-    msg_operando: .asciz "Digite o primeiro operando: "
-    msg_operando2: .asciz "Digite o segundo operando: "
+    msg_operando: .asciz "Digite um operando: "
     fmt_operando: .asciz "%lf"
-    msg_operador: 
+    msg_operador:
         .ascii "---Operadores---\n"
         .ascii "(+) Soma\n"
         .ascii "(-) Subtracao\n"
@@ -63,13 +60,13 @@ calculadora:
     push %rbp
     mov %rsp, %rbp
 
-    mov $operando, %rbx
-    call le_operando
+    call le_operando # Está em operando
+
 
 loop_operador:
     call le_operador
     movb operador, %al
-    # IFs 
+    # IFs
 
     cmp $'+', %al
     je prep_soma
@@ -80,7 +77,7 @@ loop_operador:
     cmp $'/', %al
     je prep_div
     cmp $'^', %al
-    je exponenciacao
+    je prep_exp
     cmp $'c', %al
     je combinacao
     cmp $'a', %al
@@ -92,7 +89,7 @@ loop_operador:
     cmp $'r', %al
     je prep_raiz
     cmp $'l', %al
-    je logaritmo
+    je prep_log
     cmp $'p', %al
     je prep_prox_primo
     mov $errooperador, %rdi
@@ -100,60 +97,84 @@ loop_operador:
     jmp loop_operador
 
 prep_soma:
-    # O primeiro operando já está a salvo na variável 'operando'
-    call le_operando2       # Pede o segundo operando (já vai para %xmm1)
-
-    movsd operando, %xmm0   # Carrega o primeiro operando da memória para %xmm0
+    # Primeiro operando em operando
+    movsd operando, %xmm0
+    sub $16, %rsp
+    movsd %xmm0, (%rsp)
+    call le_operando
+    movsd operando, %xmm1
+    movsd (%rsp), %xmm0
+    add $16, %rsp
 
     call soma               # Faz %xmm0 = %xmm0 + %xmm1
     call print_double
-    jmp calculadora_fim 
+    jmp calculadora_fim
 
 prep_sub:
-    call le_operando2       # Pede o segundo operando (já vai para %xmm1)
+    movsd operando, %xmm0
+    sub $16, %rsp
+    movsd %xmm0, (%rsp)
+    call le_operando # Le operando suja o xmm0
+    movsd operando, %xmm1
+    movsd (%rsp), %xmm0
+    add $16, %rsp
 
-    movsd operando, %xmm0   # Carrega o primeiro operando da memória para %xmm0
 
     call subtracao          # Faz %xmm0 = %xmm0 - %xmm1
+
     call print_double
     jmp calculadora_fim
 
 prep_mult:
-    call le_operando2
-
-    movsd operando, %xmm0 # Carrega o primeiro operando da memória para %xmm0
-    call multiplicacao
-    call print_double
-    jmp calculadora_fim 
-    
-
-prep_div:
-    call le_operando2
 
     movsd operando, %xmm0
+    sub $16, %rsp
+    movsd %xmm0, (%rsp)
+    call le_operando
+    movsd operando, %xmm1
+    movsd (%rsp), %xmm0
+    add $16, %rsp
 
-    xor %rax, %rax
+    call multiplicacao
+
+    call print_double
+
+    jmp calculadora_fim
+
+
+prep_div:
+    movsd operando, %xmm0
+    sub $16, %rsp
+    movsd %xmm0, (%rsp)
+    call le_operando
+    movsd operando, %xmm1
+    movsd (%rsp), %xmm0
+    add $16, %rsp
+
+    #TODO:  Inserir verifcação de erro!
+
     call divisao
-    cmp $1, %rax
-    je p_errodiv
 
     call print_double
     jmp calculadora_fim
 
 p_errodiv:
-    
+
     movq $errodivisao, %rdi
     call printf
     jmp calculadora_fim
+
+prep_exp:
+
 
 prep_raiz:
     movsd operando, %xmm0   # Carrega o operando para o %xmm0
     xor %rax, %rax
     call raiz
     cmp $1, %rax
-    je p_erroraiz  
+    je p_erroraiz
     call print_double
-    jmp calculadora_fim 
+    jmp calculadora_fim
 p_erroraiz:
     movq $erroopnegativo, %rdi
     xor %rax, %rax          # Zera rax antes do printf
@@ -162,7 +183,7 @@ p_erroraiz:
 
 prep_fatorial:
     call fatorial
-    mov %rax, %rsi       
+    mov %rax, %rsi
     mov $resultado_i, %rdi
     xor %rax, %rax
     call printf
@@ -170,10 +191,24 @@ prep_fatorial:
 
 prep_prox_primo:
     call prox_primo
-    mov %rax, %rsi       
+    mov %rax, %rsi
     mov $resultado_i, %rdi
     xor %rax, %rax
     call printf
+    jmp calculadora_fim
+
+prep_log:
+    movsd operando, %xmm0
+    sub $16, %rsp
+    movsd %xmm0, (%rsp)
+    call le_operando
+    movsd operando, %xmm1
+    movsd (%rsp), %xmm0
+    add $16, %rsp
+
+    call logaritmo
+
+    call print_double
     jmp calculadora_fim
 
 calculadora_fim:
@@ -187,20 +222,15 @@ le_operador:
     push %rbp
     mov %rsp, %rbp
 
-    push %rdi # ACho que não precisa desses pushs e pops, a gente quase não usa rdi e rsi
-    push %rsi
-
+    xor %rax, %rax
     mov $msg_operador, %rdi
     call printf
 
     mov $fmt_operador, %rdi
     mov $operador, %rsi
+    xor %rax, %rax
     call scanf
 
-    mov operador, %rbx
-
-    pop %rsi
-    pop %rdi
 
     mov %rbp, %rsp
     pop %rbp
@@ -210,21 +240,20 @@ le_operador:
 converte_float2int:
     push %rbp
     mov %rsp, %rbp
-    fstpl aux
-    movsd aux, %xmm0
+    sub $8, %rsp
+    fstpl (%rsp)
+    movsd (%rsp), %xmm0
     cvttsd2si %xmm0, %rbx
     mov %rbp, %rsp
     pop %rbp
     ret
 
-# Lê um operando e guarda no endereço guardado em %xmm0
+# Lê um operando e guarda na variável *operando*
 le_operando:
     push %rbp
     mov %rsp, %rbp
 
-    push %rdi
-    push %rsi
-
+    xor %rax, %rax
     mov $msg_operando, %rdi
     call printf
 
@@ -232,28 +261,22 @@ le_operando:
     movq $operando, %rsi
     call scanf
 
-    movsd operando, %xmm0
-
-    pop %rsi
-    pop %rdi
-
     mov %rbp, %rsp
     pop %rbp
     ret
 
 # Realiza o print do valor que está em %xmm0
 print_double:
-    
     push %rbp
     mov %rsp, %rbp
-    
+
     movq $resultado_f, %rdi
     mov $1, %rax # Passa para a funcao printf quantos valores float/double serao mostrados
     call printf
 
     mov %rbp, %rsp
     pop %rbp
-    ret 
+    ret
 
 
 # Calcula a soma entre dois operandos em %xmm0 e %xmm1 e armazena em %xmm0
@@ -265,7 +288,7 @@ soma:
 
     mov %rbp, %rsp
     pop %rbp
-    ret                   
+    ret
 
 # Calcula a subtração entre dois operandos em %xmm0 e %xmm1 e armazena em %xmm0
 subtracao:
@@ -291,35 +314,22 @@ multiplicacao:
     ret
 
 
-# Calcula a divisão entre dois operandos e armazena em %xmm0
-# O divisor não pode ser 0
+# Calcula a divisão  %xmm0/%xmm1 e armazena em %xmm0
 divisao:
     push %rbp
     movq %rsp, %rbp
-    
-    # Cria um registrador temporário zerado para comparar com %xmm1 (divisor)
-    xorpd %xmm2, %xmm2
-    ucomisd %xmm2, %xmm1    # Compara o divisor (%xmm1) com 0.0 (%xmm2)
-    je erro_div             # Se for igual a 0, pula para o erro
 
     divsd %xmm1, %xmm0      # %xmm0 = %xmm0 / %xmm1
-    movq $0, %rax           # Código de sucesso
 
-    
-   
-    jmp final_div
-erro_div:
-    
-    movq $1, %rax #usado como código de erro
-    
-
-final_div:
     movq %rbp, %rsp
     pop %rbp
     ret
 
 # Calcula a exponenciação entre dois operandos e armazena em %rax
 exponenciacao:
+    push %rbp
+    mov %rsp, %rbp
+
 
 # Calcula a combinação simples entre dois operandos e armazena em %rax
 # Os operadores devem ser inteiros e não negativos
@@ -331,15 +341,11 @@ arranjo:
 
 # Calcula o fatorial do operando armazena em %rax
 # Os operadores devem ser inteiros e não negativos
-
 fatorial:
     push %rbp
     mov %rsp, %rbp
-    fldl operando
+    call empilha_xmm
     call converte_float2int
-    cmp $0, %rbx
-    mov $erroopnegativo, %rdi
-    jbe erro
     movq %rbx, %rcx
     mov $1, %rax
 loop_fat:
@@ -358,42 +364,46 @@ fim_loop_fat:
 inverso:
 
 # Calcula a raiz quadrada do operando em %xmm0 e armazena em %xmm0
-# Retorna 0 em %rax se sucesso, ou 1 se o operando for negativo
 raiz:
     push %rbp
     mov %rsp, %rbp
 
-    # versão xmm
-    #xorpd %xmm1, %xmm1     
-    #ucomisd %xmm1, %xmm0   # Compara %xmm0 (operando) com %xmm1 (0.0)
-    #jb erro_raiz            
-    #sqrtsd %xmm0, %xmm0    # %xmm0 = raiz_quadrada(%xmm0)
-    
-    fldl operando
-    fldz
-    FCOM %st(1)
-    fadd %st(1) # soma para não ter que usar o store
-    jb erro_raiz
-    fsqrt #st(0) = sqrt(st(0))
-    movq $0, %rax           # Código de sucesso
-    fstpl aux
-    movsd aux, %xmm0
-    jmp final_raiz
-    mov $0, %rax           # Código de sucesso
-    jmp final_raiz
+    sqrtsd %xmm0, %xmm0    # %xmm0 = raiz_quadrada(%xmm0)
 
-erro_raiz:
-    mov $1, %rax           # Código de erro
-
-final_raiz:
     mov %rbp, %rsp
     pop %rbp
     ret
 
-# Calcula o logarítmo entre dois operandos e armazena em %rax
+# Calcula o logarítmo entre dois operandos e armazena em %xmm0
 # Add restrição
 logaritmo:
+    push %rbp
+    mov %rsp, %rbp
 
+    # Troca Xmm0 e Xmm1
+    sub $8, %rsp
+    movsd %xmm0, (%rsp)
+    movsd %xmm1, %xmm0
+    movsd (%rsp), %xmm1
+    add $8, %rsp
+
+    fld1
+    call empilha_xmm
+    fyl2x
+    fld1
+    movsd %xmm1, %xmm0
+    call empilha_xmm
+    fyl2x
+
+    fdiv %st(1)
+    sub $8, %rsp
+    fstpl (%rsp)
+    movsd (%rsp), %xmm0
+    add $8, %rsp
+
+    mov %rbp, %rsp
+    pop %rbp
+    ret
 
 # Encontra o próximo primo do operando. Retorna em %rax o valor
 
@@ -401,59 +411,48 @@ prox_primo:
     push %rbp
     mov %rsp, %rbp
 
-    fldl operando    
-    call converte_float2int # Coloca o operando em %rbx
+    call empilha_xmm
+    call converte_float2int #Arrumar isso aqui!
 prox_primo_loop:
     add $1, %rbx
 encontra_primo: # verifica se %rbx tem um número primo
     movq $2, %rcx
-    movq %rbx, aux
-    fildl aux
+    sub $8, %rsp
+    mov %rbx, %rsp
+    fildl (%rsp)
     fsqrt
-    push %rbx
+    push %rbx # Arrumar isso aqui
     call converte_float2int
     movq %rbx, %r8
     pop %rbx
 encontra_primo_loop:
     cmp %rcx, %r8
-    jbe prox_primo_fim 
+    jbe prox_primo_fim
     movq %rbx, %rax
     xor %rdx, %rdx
     div %rcx
     cmp $0, %rdx
     je prox_primo_loop
     add $1, %rcx
-    jmp encontra_primo_loop    
+    jmp encontra_primo_loop
 prox_primo_fim:
     mov %rbx, %rax
     mov %rbp, %rsp
     pop %rbp
     ret
 
-# Exibe um erro que está em %rdi e reinicia a calculadora
-erro:
-# Lê um operando e guarda em %xmm1
-le_operando2:
+
+# Empilha o valor de %xmm0 na pilha st()
+empilha_xmm:
     push %rbp
     mov %rsp, %rbp
 
-    push %rdi
-    push %rsi
+    sub $8, %rsp
+    movsd %xmm0, (%rsp)
 
-    mov $msg_operando2, %rdi
-    call printf
-
-    movq $fmt_operando, %rdi
-    movq $operando2, %rsi
-    call scanf
-
-    movsd operando2, %xmm1
-
-    pop %rsi
-    pop %rdi
+    fldl (%rsp)
+    add $8, %rsp
 
     mov %rbp, %rsp
     pop %rbp
     ret
-
-
