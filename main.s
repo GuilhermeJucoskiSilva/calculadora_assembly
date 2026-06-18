@@ -85,7 +85,7 @@ loop_operador:
     cmp $'!', %al
     je prep_fatorial
     cmp $'i', %al
-    je inverso
+    je prep_inverso
     cmp $'r', %al
     je prep_raiz
     cmp $'l', %al
@@ -143,8 +143,8 @@ prep_mult:
 
 
 prep_div:
-    movsd operando, %xmm0
     sub $16, %rsp
+    movsd operando, %xmm0
     movsd %xmm0, (%rsp)
     call le_operando
     movsd operando, %xmm1
@@ -165,6 +165,18 @@ p_errodiv:
     jmp calculadora_fim
 
 prep_exp:
+    sub $16, %rsp
+    movsd operando, %xmm0
+    movsd %xmm0, (%rsp)
+    call le_operando
+    movsd operando, %xmm1
+    movsd (%rsp), %xmm0
+    add $16, %rsp
+
+    # call verifica quando ele tiver pronto
+    call exponenciacao
+    call print_double
+    jmp calculadora_fim
 
 
 prep_raiz:
@@ -181,13 +193,22 @@ p_erroraiz:
     call printf
     jmp calculadora_fim
 
+prep_inverso:
+    movsd operando, %xmm0
+    call inverso
+    call print_double
+    jmp calculadora_fim
+
 prep_fatorial:
+    movsd operando, %xmm0
     call fatorial
     mov %rax, %rsi
     mov $resultado_i, %rdi
     xor %rax, %rax
     call printf
     jmp calculadora_fim
+
+
 
 prep_prox_primo:
     call prox_primo
@@ -236,14 +257,14 @@ le_operador:
     pop %rbp
     ret
 
-# Converte o valor de st(0) para inteiro e guarda em %rbx
+# Converte o valor de st(0) para inteiro e guarda em %rax
 converte_float2int:
     push %rbp
     mov %rsp, %rbp
     sub $8, %rsp
     fstpl (%rsp)
     movsd (%rsp), %xmm0
-    cvttsd2si %xmm0, %rbx
+    cvttsd2si %xmm0, %rax
     mov %rbp, %rsp
     pop %rbp
     ret
@@ -325,10 +346,32 @@ divisao:
     pop %rbp
     ret
 
-# Calcula a exponenciação entre dois operandos e armazena em %rax
+# Calcula a exponenciação entre dois operandos e retorna em %xmm0
 exponenciacao:
     push %rbp
     mov %rsp, %rbp
+
+    fld1
+    call empilha_xmm # st(1)
+    fyl2x
+    movsd %xmm1, %xmm0
+    call empilha_xmm # st(0)
+    fmul %st(1)
+    fld %st(0)
+    frndint
+    fsubr %st(0), %st(1)
+    fld %st(1)
+    f2xm1
+    fld1
+    faddp %st(0), %st(1)
+    fscale
+    sub $16, %rsp
+    fstpl (%rsp)
+    movsd (%rsp), %xmm0
+    add $16, %rsp
+    mov %rbp, %rsp
+    pop %rbp
+    ret
 
 
 # Calcula a combinação simples entre dois operandos e armazena em %rax
@@ -345,23 +388,38 @@ fatorial:
     push %rbp
     mov %rsp, %rbp
     call empilha_xmm
-    call converte_float2int
-    movq %rbx, %rcx
+    call converte_float2int # Salva em %rax
+    movq %rax, %rcx
+    movq %rax, %r8
     mov $1, %rax
 loop_fat:
-    cmp $1, %rbx
+    cmp $1, %r8
     jbe fim_loop_fat
-    mulq %rbx
-    subq $1, %rbx
+    mulq %r8
+    subq $1, %r8
     jmp loop_fat
 fim_loop_fat:
     mov %rbp, %rsp
     pop %rbp
     ret
 
-# Calcula o inverso (1/x) do operando e armazena em %rax
-# O valor não pode ser 0
+# Calcula o inverso (1/x) do operando e armazena em %xmm0
 inverso:
+    push %rbp
+    mov %rsp, %rbp
+
+    call empilha_xmm
+    fld1
+    fdiv %st(1)
+    sub $16, %rsp
+    fstpl (%rsp)
+    movsd (%rsp), %xmm0
+    add $16, %rsp
+
+    mov %rbp, %rsp
+    pop %rbp
+    ret
+
 
 # Calcula a raiz quadrada do operando em %xmm0 e armazena em %xmm0
 raiz:
