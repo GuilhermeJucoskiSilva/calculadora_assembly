@@ -6,12 +6,12 @@
     .comm   confirmacao, 1
 
 .section .rodata
-    errodivisao: .asciz "Erro! Divisao por zero\n"
-    erroopnegativo: .asciz "Erro! Operando negativo\n"
-    #erronotint: .asciz "Erro! Operador deve ser inteiro"
-    erroordem: .asciz "Erro! Primeiro operando deve ser > que o segundo\n"
-    errolog: .asciz "Erro! Logaritmando deve ser > 0\n"
-    errologbase: .asciz "Erro! A base deve ser > 0 e != 1\n"
+    errodivisao: .asciz "Erro! Divisao por zero!\n"
+    erroopnegativo: .asciz "Erro! Operando negativo!\n"
+    erroinversozero: .asciz "Erro! Não é possível calcular o inverso de zero!\n"
+    erroordem: .asciz "Erro! Primeiro operando deve ser maior que o segundo!\n"
+    errolog: .asciz "Erro! Logaritmando deve ser maior que zero!\n"
+    errologbase: .asciz "Erro! A base deve ser maior que zero e diferente de um!\n"
     errooperador: .asciz "Erro! Operador inválido, tente novamente!\n"
 
 .data
@@ -65,7 +65,8 @@ calculadora:
 
 loop_operador:
     call le_operador
-    movb operador, %al
+    mov operando, %al
+    movsd operador, %xmm2 # Para verificar entradas inválidas!
     # IFs
 
     cmp $'+', %al
@@ -79,9 +80,9 @@ loop_operador:
     cmp $'^', %al
     je prep_exp
     cmp $'c', %al
-    je combinacao
+    je prep_comp
     cmp $'a', %al
-    je arranjo
+    je prep_arranjo
     cmp $'!', %al
     je prep_fatorial
     cmp $'i', %al
@@ -151,7 +152,16 @@ prep_div:
     movsd (%rsp), %xmm0
     add $16, %rsp
 
-    #TODO:  Inserir verifcação de erro!
+    sub $16, %rsp
+    movsd %xmm0, (%rsp)
+    call verifica
+    sub $16, %rsp
+    mov $1, (%rsp)
+    ucomisd (%rsp), %xmm0
+    add $16, %rsp
+    movsd (%rsp), %xmm0
+    add $16, %rsp
+    je calculadora_fim
 
     call divisao
 
@@ -164,19 +174,7 @@ p_errodiv:
     call printf
     jmp calculadora_fim
 
-prep_exp:
-    sub $16, %rsp
-    movsd operando, %xmm0
-    movsd %xmm0, (%rsp)
-    call le_operando
-    movsd operando, %xmm1
-    movsd (%rsp), %xmm0
-    add $16, %rsp
 
-    # call verifica quando ele tiver pronto
-    call exponenciacao
-    call print_double
-    jmp calculadora_fim
 
 
 prep_raiz:
@@ -199,23 +197,56 @@ prep_inverso:
     call print_double
     jmp calculadora_fim
 
+prep_exp:
+    sub $16, %rsp
+    movsd operando, %xmm0
+    movsd %xmm0, (%rsp)
+    call le_operando
+    movsd operando, %xmm1
+    movsd (%rsp), %xmm0
+    add $16, %rsp
+
+    # call verifica quando ele tiver pronto
+    call exponenciacao
+    call print_double
+    jmp calculadora_fim
+
+prep_comp:
+    sub $16, %rsp
+    movsd operando, %xmm0
+    movsd %xmm0, (%rsp)
+    call le_operando
+    movsd operando, %xmm1
+    movsd (%rsp), %xmm0
+    add $16, %rsp
+
+    call combinacao
+    call print_int
+    jmp calculadora_fim
+
+prep_arranjo:
+    sub $16, %rsp
+    movsd operando, %xmm0
+    movsd %xmm0, (%rsp)
+    call le_operando
+    movsd operando, %xmm1
+    movsd (%rsp), %xmm0
+    add $16, %rsp
+
+    call arranjo
+    call print_int
+    jmp calculadora_fim
+
 prep_fatorial:
     movsd operando, %xmm0
     call fatorial
-    mov %rax, %rsi
-    mov $resultado_i, %rdi
-    xor %rax, %rax
-    call printf
+    call print_int
     jmp calculadora_fim
 
-
-
 prep_prox_primo:
+    movsd operando, %xmm0
     call prox_primo
-    mov %rax, %rsi
-    mov $resultado_i, %rdi
-    xor %rax, %rax
-    call printf
+    call print_int
     jmp calculadora_fim
 
 prep_log:
@@ -261,10 +292,12 @@ le_operador:
 converte_float2int:
     push %rbp
     mov %rsp, %rbp
+
     sub $8, %rsp
     fstpl (%rsp)
     movsd (%rsp), %xmm0
     cvttsd2si %xmm0, %rax
+
     mov %rbp, %rsp
     pop %rbp
     ret
@@ -299,6 +332,18 @@ print_double:
     pop %rbp
     ret
 
+# Realiza o print do valor que está em %rax
+print_int:
+    push %rbp
+    mov %rsp, %rbp
+
+    movq $resultado_i, %rdi
+    movq %rax, %rsi
+    call printf
+
+    mov %rbp, %rsp
+    pop %rbp
+    ret
 
 # Calcula a soma entre dois operandos em %xmm0 e %xmm1 e armazena em %xmm0
 soma:
@@ -374,13 +419,53 @@ exponenciacao:
     ret
 
 
-# Calcula a combinação simples entre dois operandos e armazena em %rax
-# Os operadores devem ser inteiros e não negativos
-combinacao:
+    # Calcula a combinação simples entre dois operandos e armazena em %rax
+    combinacao:
+        push %rbp
+        mov %rsp, %rbp
 
-# Calcula o arranjo simples entre dois operandos e armazena em %rax
-# Os operadores devem ser inteiros e não negativos
-arranjo:
+        sub $16, %rsp
+        movsd %xmm1, (%rsp)
+        call arranjo
+        movsd (%rsp), %xmm0
+        add $16, %rsp #aqui rax = arranjo e xmm0 = r
+
+        push %rax
+        call fatorial
+        movq %rax, %rcx
+        pop %rax #aqui rax = arranjo e rcx = r!
+
+        xor %rdx, %rdx
+        divq %rcx
+
+        mov %rbp, %rsp
+        pop %rbp
+        ret
+
+    # Calcula o arranjo simples entre dois operandos e armazena em %rax
+    arranjo:
+        push %rbp
+        mov %rsp, %rbp
+
+        sub $16, %rsp
+        movsd %xmm1, (%rsp)
+        call fatorial        # Retorna n! em %rax
+        movsd (%rsp), %xmm1
+        add $16, %rsp
+
+        subsd %xmm1, %xmm0   # %xmm0 = n - r
+
+        push %rax
+        call fatorial
+        movq %rax, %rcx
+        pop %rax #rax = n! e rcx = (n-r)!
+
+        xor %rdx, %rdx
+        div %rcx
+
+        mov %rbp, %rsp
+        pop %rbp
+        ret
 
 # Calcula o fatorial do operando armazena em %rax
 # Os operadores devem ser inteiros e não negativos
@@ -454,10 +539,10 @@ logaritmo:
     fyl2x
 
     fdiv %st(1)
-    sub $8, %rsp
+    sub $16, %rsp
     fstpl (%rsp)
     movsd (%rsp), %xmm0
-    add $8, %rsp
+    add $16, %rsp
 
     mov %rbp, %rsp
     pop %rbp
@@ -470,23 +555,29 @@ prox_primo:
     mov %rsp, %rbp
 
     call empilha_xmm
-    call converte_float2int #Arrumar isso aqui!
+    call converte_float2int
+    mov %rax, %r9
+    movq $2, %rcx
+    cmp $1, %r9
+    cmovle %rcx, %r9
+    jle prox_primo_fim
 prox_primo_loop:
-    add $1, %rbx
+    add $1, %r9
 encontra_primo: # verifica se %rbx tem um número primo
     movq $2, %rcx
-    sub $8, %rsp
-    mov %rbx, %rsp
+    sub $16, %rsp
+    mov %r9, (%rsp)
     fildl (%rsp)
+    add $16, %rsp
     fsqrt
-    push %rbx # Arrumar isso aqui
+    push %r9
     call converte_float2int
-    movq %rbx, %r8
-    pop %rbx
+    movq %r9, %r8
+    pop %r9
 encontra_primo_loop:
     cmp %rcx, %r8
     jbe prox_primo_fim
-    movq %rbx, %rax
+    movq %r9, %rax
     xor %rdx, %rdx
     div %rcx
     cmp $0, %rdx
@@ -494,7 +585,7 @@ encontra_primo_loop:
     add $1, %rcx
     jmp encontra_primo_loop
 prox_primo_fim:
-    mov %rbx, %rax
+    mov %r9, %rax
     mov %rbp, %rsp
     pop %rbp
     ret
@@ -510,6 +601,114 @@ empilha_xmm:
 
     fldl (%rsp)
     add $8, %rsp
+
+    mov %rbp, %rsp
+    pop %rbp
+    ret
+
+
+# Verifica se os operando em %xmm0 e %xmm1 correspondem a entradas
+# válidas da operação em %al.
+verifica:
+    push %rbp
+    mov %rsp, %rbp
+
+    cmp $"/", %al
+    je erro_div
+    cmp $"l", %al
+    je erro_log
+    cmp $"a", %al
+    je erro_arranjo
+    cmp $"c", %al
+    je erro_arranjo
+    cmp $"!", %al
+    je erro_fatorial
+    cmp $"r", %al
+    je erro_
+    cmp $"i", %al
+    je erro_div
+    jmp fim_verifica
+
+erro_div:
+    sub $16, %rsp
+    mov $0, (%rsp)
+    ucomisd (%rsp), %xmm1
+    add $16, %rsp
+
+    mov $errodivisao, %rcx
+    cmove %rcx, %rdi
+
+    je erro
+
+    jmp nao_erro
+erro_log:
+    sub $16, %rsp
+    mov $0, (%rsp)
+    ucomisd (%rsp), %xmm0
+    add $16, %rsp
+    cmovae $errolog, %rdi
+    jae erro
+
+    sub $16, %rsp
+    mov $1, (%rsp)
+    ucomisd (%rsp), %xmm1
+    add $16, %rsp
+    cmove $errologbase, %rdi
+    je erro
+
+    sub $16, %rsp
+    mov $0, (%rsp)
+    ucomisd (%rsp), %xmm1
+    add $16, %rsp
+    cmovae $errologbase, %rdi
+    jae erro
+
+    jmp nao_erro
+erro_arranjo:
+    ucomisd %xmm0, %xmm1
+    cmovb $erroordem, %rdi
+    jb erro
+    jmp nao_erro
+erro_fatorial:
+    sub $16, %rsp
+    mov $0, (%rsp)
+    ucomisd (%rsp), %xmm0
+    add $16, %rsp
+    cmova $erroopnegativo, %rdi
+    jae erro
+    jmp nao_erro
+erro_inverso:
+    sub $16, %rsp
+    mov $0, (%rsp)
+    ucomisd (%rsp), %xmm0
+    add $16, %rsp
+    cmove $erro_inverso, %rdi
+    je erro
+    jmp nao_erro
+
+erro_raiz:
+    sub $16, %rsp
+    mov $0, (%rsp)
+    ucomisd (%rsp), %xmm0
+    add $16, %rsp
+    cmova $erroopnegativo, %rdi
+    ja erro
+    jmp nao_erro
+erro:
+    call printf
+    sub $16, %rsp
+    mov $1, (%rsp)
+    movsd (%rsp), %xmm0
+    add $16, %rsp
+    jmp fim_verifica
+
+nao_erro:
+    sub $16, %rsp
+    mov $0, (%rsp)
+    movsd (%rsp), %xmm0
+    add $16, %rsp
+
+fim_verifica:
 
     mov %rbp, %rsp
     pop %rbp
