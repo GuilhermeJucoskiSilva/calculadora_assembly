@@ -330,14 +330,60 @@ exponenciacao:
     push %rbp
     mov %rsp, %rbp
 
+    
 
-# Calcula a combinação simples entre dois operandos e armazena em %rax
-# Os operadores devem ser inteiros e não negativos
+    mov %rbp, %rsp
+    pop %rbp
+    ret
+
+
+# Calcula a combinação simples entre dois operandos e armazena em %xmm0
 combinacao:
+    push %rbp
+    mov %rsp, %rbp
 
-# Calcula o arranjo simples entre dois operandos e armazena em %rax
-# Os operadores devem ser inteiros e não negativos
+    sub $16, %rsp
+    movsd %xmm1, (%rsp)
+    call arranjo
+    movsd (%rsp), %xmm0
+    add $16, %rsp #aqui rax = arranjo e xmm0 = r
+
+    push %rax
+    call fatorial 
+    movq %rax, %rcx
+    pop %rax #aqui rax = arranjo e rcx = r!
+
+    xor %rdx, %rdx
+    divq %rcx
+
+    mov %rbp, %rsp
+    pop %rbp
+    ret
+
+# Calcula o arranjo simples entre dois operandos e armazena em %xmm0
 arranjo:
+    push %rbp
+    mov %rsp, %rbp
+
+    sub $16, %rsp
+    movsd %xmm1, (%rsp)  
+    call fatorial        # Retorna n! em %rax
+    movsd (%rsp), %xmm1  
+    add $16, %rsp
+
+    subsd %xmm1, %xmm0   # %xmm0 = n - r
+
+    push %rax
+    call fatorial
+    movq %rax, %rcx
+    pop %rax #rax = n! e rcx = (n-r)!
+
+    xor %rdx, %rdx
+    div %rcx
+    
+    mov %rbp, %rsp
+    pop %rbp
+    ret
 
 # Calcula o fatorial do operando armazena em %rax
 # Os operadores devem ser inteiros e não negativos
