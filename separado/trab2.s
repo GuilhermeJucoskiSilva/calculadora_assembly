@@ -43,6 +43,9 @@ cvtf2s:
 add_negativo:
     movw $'-', (%rsi)
     add $2, %rsi
+    movsd double_zero, %xmm1
+    subsd %xmm0, %xmm1
+    movsd %xmm1, %xmm0
 
 corpo_converte:
     cvttsd2si %xmm0, %rax
@@ -59,8 +62,8 @@ corpo_converte:
 
 loop_parte_fracionaria:
     mulsd %xmm3, %xmm0
-    movsd %xmm0, %xmm4 
-    roundsd $0x01, %xmm4, %xmm1 
+    movsd %xmm0, %xmm4
+    roundsd $0x01, %xmm4, %xmm1
     subsd %xmm1, %xmm4
     ucomisd double_zero, %xmm4
     jne loop_parte_fracionaria
@@ -87,7 +90,6 @@ cvti2s:
     xor %rcx, %rcx # Nosso contador
     mov %rdi, %rax
     mov $10, %r8
-
 
 loop_cvti2s:
     xor %rdx, %rdx
@@ -118,18 +120,18 @@ loop_desempilhar_cvti2s:
 scan:
     push %rbp
     mov %rsp, %rbp
-    
+
     mov $0, %rax
     mov $0, %rdi
     mov $string_entrada, %rsi
     mov $100, %rdx
     syscall
-    
+
     mov $string_entrada, %rsi
     call le_int
 
     cvtsi2sd %rax, %xmm0
-    
+
     cmpb $'.', (%rsi)
     je parte_frac
     jmp fim_scan
@@ -145,7 +147,7 @@ parte_frac:
     movsd double_um, %xmm3
 
 loop_div:
-    
+
     divsd %xmm2, %xmm1
     ucomisd %xmm3, %xmm1
     ja loop_div
@@ -176,13 +178,14 @@ le_int:
     xor %rcx, %rcx # Nosso contador
 
     cmpb $'-', (%rsi)
-    jne neg
+    je neg
 
     pushw $'+'
-    jmp fim_loop_le_valor_inteiro
+    jmp loop_le_valor_inteiro
 neg:
     pushw $'-'
     inc %rsi
+
 
 loop_le_valor_inteiro:
     cmpb $'0', (%rsi)
@@ -213,7 +216,7 @@ loop_desempilha_inteiro:
     xor %rax, %rax
     popw %ax
 loop_multiplica_dez:
-    mul %r10 ## rax = rax * 10
+    mulq %r10 ## rax = rax * 10
     inc %r9
     cmp %r8, %r9
     je fim_loop_multiplica_dez
@@ -224,16 +227,14 @@ fim_loop_multiplica_dez:
 
 fim_loop_desempilha_inteiro:
     movq %r11, %rax
-    #%rax tem o valor inteiro
+
     xor %rdx, %rdx
     popw %dx
     cmpw $'-', %dx
     jne fim_le_valor
 
 mult_neg:
-    
-    movq $-1, %rcx
-    divq %rcx
+    negq %rax
 
 
 fim_le_valor:
