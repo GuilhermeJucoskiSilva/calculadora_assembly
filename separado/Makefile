@@ -1,12 +1,12 @@
 # Nome do executável final
-TARGET = trab1
+TARGET = trab2
 
 # Compilador e flags
 CC = gcc
 CFLAGS = -no-pie -g
 
 # Seus arquivos fonte
-SRCS = trab1.s libcalc.s
+SRCS = trab2.s libcalc.s
 
 # Regra padrão
 all:

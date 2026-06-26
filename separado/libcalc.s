@@ -1,3 +1,7 @@
+
+# TODO ARRUMAR A ORDEM DE PARÂMETROS
+
+
 .global calculadora        # Torna a função visível para o main.s
 
 .bss
@@ -12,7 +16,7 @@
     errolog: .asciz "Erro! Logaritmando deve ser maior que zero!\n"
     errologbase: .asciz "Erro! A base deve ser maior que zero e diferente de um!\n"
     errooperador: .asciz "Erro! Operador inválido, tente novamente!\n"
-    
+
     double_zero: .double 0.0
     double_um:   .double 1.0
 
@@ -152,15 +156,15 @@ prep_div:
 
 prep_raiz:
     movsd operando, %xmm0   # Carrega o operando para o %xmm0
-    
+
     sub $16, %rsp
     movsd %xmm0, (%rsp)
     call verifica
     ucomisd double_um, %xmm0
-    je calculadora_fim 
+    je calculadora_fim
     movsd (%rsp), %xmm0
     add $16, %rsp
-    
+
     xor %rax, %rax
     call raiz
     call print_double
@@ -168,15 +172,15 @@ prep_raiz:
 
 prep_inverso:
     movsd operando, %xmm0
-    
+
     sub $16, %rsp
     movsd %xmm0, (%rsp)
     call verifica
     ucomisd double_um, %xmm0
-    je calculadora_fim 
+    je calculadora_fim
     movsd (%rsp), %xmm0
     add $16, %rsp
-    
+
     call inverso
     call print_double
     jmp calculadora_fim
@@ -194,7 +198,7 @@ prep_exp:
     movsd %xmm0, (%rsp)
     call verifica
     ucomisd double_um, %xmm0
-    je calculadora_fim 
+    je calculadora_fim
     movsd (%rsp), %xmm0
     add $16, %rsp
 
@@ -215,7 +219,7 @@ prep_comp:
     movsd %xmm0, (%rsp)
     call verifica
     ucomisd double_um, %xmm0
-    je calculadora_fim 
+    je calculadora_fim
     movsd (%rsp), %xmm0
     add $16, %rsp
 
@@ -236,7 +240,7 @@ prep_arranjo:
     movsd %xmm0, (%rsp)
     call verifica
     ucomisd double_um, %xmm0
-    je calculadora_fim 
+    je calculadora_fim
     movsd (%rsp), %xmm0
     add $16, %rsp
 
@@ -251,7 +255,7 @@ prep_fatorial:
     movsd %xmm0, (%rsp)
     call verifica
     ucomisd double_um, %xmm0
-    je calculadora_fim 
+    je calculadora_fim
     movsd (%rsp), %xmm0
     add $16, %rsp
 
@@ -278,7 +282,7 @@ prep_log:
     movsd %xmm0, (%rsp)
     call verifica
     ucomisd double_um, %xmm0
-    je calculadora_fim 
+    je calculadora_fim
     movsd (%rsp), %xmm0
     add $16, %rsp
 
@@ -665,7 +669,7 @@ erro_div:
 
     jmp nao_erro
 erro_log:
-    
+
     ucomisd double_zero, %xmm0
     mov $errolog, %rcx
     cmovbe %rcx, %rdi
@@ -688,7 +692,7 @@ erro_arranjo:
     mov $erroordem, %rcx
     cmovb %rcx, %rdi
     jb erro
-    
+
     jmp nao_erro
 erro_fatorial:
     ucomisd double_zero, %xmm0
@@ -724,4 +728,3 @@ fim_verifica:
     mov %rbp, %rsp
     pop %rbp
     ret
-    
