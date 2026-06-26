@@ -15,13 +15,7 @@ main:
     push %rbp
     mov %rsp, %rbp
 
-    movsd aura, %xmm0
-    call cvtf2s
-    mov $string_saida, %rsi
-    mov $1, %rax
-    mov $0, %rdi
-    mov $20, %rdx
-    syscall
+    call scan
 
     mov %rbp, %rsp
     pop %rbp
@@ -57,8 +51,8 @@ corpo_converte:
 
 loop_parte_fracionaria:
     mulsd %xmm3, %xmm0
-    movsd %xmm0, %xmm4
-    roundsd $0x01, %xmm4, %xmm1
+    movsd %xmm0, %xmm4 
+    roundsd $0x01, %xmm4, %xmm1 
     subsd %xmm1, %xmm4
     ucomisd double_zero, %xmm4
     jne loop_parte_fracionaria
@@ -114,25 +108,31 @@ loop_desempilhar_cvti2s:
 # O usuário pode definir uma função como f(x)=x+2
 # Se ele digitar exit, o programa deve ser encerrado
 scan:
+    push %rbp
+    mov %rsp, %rbp
+    
     mov $0, %rax
     mov $0, %rdi
     mov $string_entrada, %rsi
     mov $100, %rdx
     syscall
+    
     mov $string_entrada, %rsi
+    call le_valor
 
-loop_le_entrada:
+    cvtsi2sd %rax, %xmm0
+    mov $string_saida, %rsi
+    call cvtf2s
+    mov $string_saida, %rsi
 
+    mov $1, %rax
+    mov $1, %rdi
+    mov $20, %rdx
+    syscall
 
-    add $1, %rsi # Incrementa o ponteiro
-
-
-
-
-
-caractere:
-
-fim_loop_le_entrada:
+    mov %rbp, %rsp
+    pop %rbp
+    ret
 
 # Lê um operando de String_entrada a partir
 # do ponteiro em %rsi
@@ -140,6 +140,7 @@ fim_loop_le_entrada:
 le_valor:
     push %rbp
     mov %rsp, %rbp
+    xor %rax, %rax
     xor %rcx, %rcx # Nosso contador
 
 loop_le_valor_inteiro:
@@ -149,7 +150,7 @@ loop_le_valor_inteiro:
     ja fim_loop_le_valor_inteiro
 
     mov (%rsi), %ax
-    sub $48, %ax # %al tem o número
+    sub $48, %ax # %ax tem o número
     push %ax
     inc %rcx
     inc %rsi
@@ -165,7 +166,7 @@ loop_desempilha_inteiro:
     cmp %r8, %rcx
     je fim_loop_desempilha_inteiro
     inc %r8
-    mov $1, %r9
+    mov $1, %r9 # outro contador
     mov $10, %r10
     xor %rax, %rax
     popw %ax
