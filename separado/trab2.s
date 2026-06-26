@@ -149,8 +149,9 @@ loop_le_valor_inteiro:
     cmpb $'9', (%rsi)
     ja fim_loop_le_valor_inteiro
 
-    mov (%rsi), %ax
-    sub $48, %ax # %ax tem o número
+    xor %rax, %rax
+    mov (%rsi), %al
+    sub $48, %al # %ax tem o número
     push %ax
     inc %rcx
     inc %rsi
@@ -158,8 +159,8 @@ loop_le_valor_inteiro:
     jmp loop_le_valor_inteiro
 
 fim_loop_le_valor_inteiro:
-    xor %rdx, %rdx
-    popw %dx  ## Coloca o primeiro número
+    xor %r11, %r11
+    popw %r11w  ## Coloca o primeiro número
     mov $1, %r8 # r8 será um contador secundário
 
 loop_desempilha_inteiro:
@@ -177,11 +178,11 @@ loop_multiplica_dez:
     je fim_loop_multiplica_dez
     jmp loop_multiplica_dez
 fim_loop_multiplica_dez:
-    add %rax, %rdx
+    add %rax, %r11
     jmp loop_desempilha_inteiro
 
 fim_loop_desempilha_inteiro:
-    mov %rdx, %rax
+    mov %r11, %rax
     # Na teoria, %rax tem o valor inteiro
 nao_numero:
 
