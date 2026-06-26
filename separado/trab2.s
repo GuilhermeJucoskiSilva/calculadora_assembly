@@ -7,6 +7,7 @@
     .comm string_entrada, 100
 .section .rodata
     double_zero: .double 0.0
+    double_um:  .double 1.0
     double_dez: .double 10.0
     aura: .double 504.95462
 
@@ -16,6 +17,13 @@ main:
     mov %rsp, %rbp
 
     call scan
+
+    call cvtf2s
+    mov $string_saida, %rsi
+    mov $1, %rdi
+    mov $1, %rax
+    mov $20, %rdx
+    syscall
 
     mov %rbp, %rsp
     pop %rbp
@@ -118,17 +126,41 @@ scan:
     syscall
     
     mov $string_entrada, %rsi
-    call le_valor
+    call le_int
 
     cvtsi2sd %rax, %xmm0
-    mov $string_saida, %rsi
-    call cvtf2s
-    mov $string_saida, %rsi
+    
+    cmpb $'.', (%rsi)
+    je parte_frac
+    jmp fim_scan
 
-    mov $1, %rax
-    mov $1, %rdi
-    mov $20, %rdx
-    syscall
+
+parte_frac:
+
+    inc %rsi
+    call le_int
+    cvtsi2sd %rax, %xmm1
+
+    movsd double_dez, %xmm2
+    movsd double_um, %xmm3
+
+loop_div:
+    
+    divsd %xmm2, %xmm1
+    ucomisd %xmm3, %xmm1
+    ja loop_div
+    # xmm1 = 0.xxxx
+
+    movsd double_zero, %xmm2
+    ucomisd %xmm2, %xmm0
+    jb soma_negativo #negativo
+    #soma positivo:
+    addsd %xmm1, %xmm0
+    jmp fim_scan
+soma_negativo:
+    subsd %xmm1, %xmm0
+
+fim_scan:
 
     mov %rbp, %rsp
     pop %rbp
@@ -136,12 +168,21 @@ scan:
 
 # Lê um operando de String_entrada a partir
 # do ponteiro em %rsi
-# Retorna o valor em %xmm0
-le_valor:
+# Retorna o valor em %rax
+le_int:
     push %rbp
     mov %rsp, %rbp
     xor %rax, %rax
     xor %rcx, %rcx # Nosso contador
+
+    cmpb $'-', (%rsi)
+    jne neg
+
+    pushw $'+'
+    jmp fim_loop_le_valor_inteiro
+neg:
+    pushw $'-'
+    inc %rsi
 
 loop_le_valor_inteiro:
     cmpb $'0', (%rsi)
@@ -182,9 +223,18 @@ fim_loop_multiplica_dez:
     jmp loop_desempilha_inteiro
 
 fim_loop_desempilha_inteiro:
-    mov %r11, %rax
-    # Na teoria, %rax tem o valor inteiro
-nao_numero:
+    movq %r11, %rax
+    #%rax tem o valor inteiro
+    xor %rdx, %rdx
+    popw %dx
+    cmpw $'-', %dx
+    jne fim_le_valor
+
+mult_neg:
+    
+    movq $-1, %rcx
+    divq %rcx
+
 
 fim_le_valor:
 
