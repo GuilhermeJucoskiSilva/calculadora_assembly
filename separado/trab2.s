@@ -12,18 +12,28 @@
     aura: .double -145.001
     mensagem_input: .asciz "Digite uma expressão: "
     len_mensagem_input = .-mensagem_input
+    bl: .asciz "\n"
 
 .text
 main:
     push %rbp
     mov %rsp, %rbp
 
-    call scan
-
+loop_scan:
+    mov $string_saida, %rdi
+    mov $0, %al
+    mov $100, %rcx
+    rep stosb
+    mov $0, %al
+    mov $100, %rcx
     mov $string_entrada, %rdi
-    call le_operando
+    rep stosb
+    # Isso aqui é para limpar a memória
+    # Tava ficando lixo na variável de saída, daí tava dando merda
 
-    call print_double
+    call scan
+    cmp $1, %rax
+    jne loop_scan
 
     mov %rbp, %rsp
     pop %rbp
@@ -40,7 +50,13 @@ print_double:
     mov $string_saida, %rsi
     mov $1, %rdi
     mov $1, %rax
-    mov $20, %rdx
+    mov $50, %rdx
+    syscall
+
+    mov $bl, %rsi
+    mov $1, %rdi
+    mov $1, %rax
+    mov $1, %rdx
     syscall
 
     mov %rbp, %rsp
@@ -111,12 +127,8 @@ loop_parte_fracionaria:
     ucomisd double_zero, %xmm0
     jne loop_parte_fracionaria
 
-fim_loop_parte_fracionaria:
-    movw $'\n', (%rsi)
-    add $2, %rsi
-
-
 finaliza_converte:
+
     mov %rbp, %rsp
     pop %rbp
     ret
@@ -155,15 +167,194 @@ scan:
     mov $20, %rdx
     syscall
 
-    # cmpb $'0', (%rsi)
-    # jb nao_numero
-    # cmpb $'9', (%rsi)
-    # ja nao_numero
+    mov $string_entrada, %rdi
+    cmpb $'a', (%rdi)
+    jb numero
+
+    jmp nao_numero
+
+numero:
+    call le_operando
 
 
+    mov (%rdi), %al
+    inc %rdi
+
+    cmp $'+', %al
+    je prep_soma
+    cmp $'-', %al
+    je prep_sub
+    cmp $'*', %al
+    je prep_mult
+    cmp $'/', %al
+    je prep_div
+    cmp $'^', %al
+    je prep_exp
+    cmp $'c', %al
+    je prep_comb
+    cmp $'a', %al
+    je prep_arranjo
+    cmp $'!', %al
+    je prep_fatorial
+    cmp $'i', %al
+    je prep_inverso
+    cmp $'r', %al
+    je prep_raiz
+    cmp $'l', %al
+    je prep_log
+    cmp $'p', %al
+    je prep_prox_primo
+
+    # Se não for, deu erro
+
+prep_soma:
+    sub $16, %rsp
+    movsd %xmm0, (%rsp)
+    call le_operando
+    movsd %xmm0, %xmm1
+    movsd (%rsp), %xmm0
+    add $16, %rsp
+    call soma
+
+    call print_double
+    jmp fim_numero
+
+prep_sub:
+    sub $16, %rsp
+    movsd %xmm0, (%rsp)
+    call le_operando
+    movsd %xmm0, %xmm1
+    movsd (%rsp), %xmm0
+    add $16, %rsp
+    call subtracao
+
+    call print_double
+    jmp fim_numero
+
+
+prep_mult:
+    sub $16, %rsp
+    movsd %xmm0, (%rsp)
+    call le_operando
+    movsd %xmm0, %xmm1
+    movsd (%rsp), %xmm0
+    add $16, %rsp
+    call multiplicacao
+
+    call print_double
+    jmp fim_numero
+
+
+prep_div:
+    sub $16, %rsp
+    movsd %xmm0, (%rsp)
+    call le_operando
+    movsd %xmm0, %xmm1
+    movsd (%rsp), %xmm0
+    add $16, %rsp
+    call divisao
+
+    call print_double
+    jmp fim_numero
+
+prep_exp:
+    sub $16, %rsp
+    movsd %xmm0, (%rsp)
+    call le_operando
+    movsd %xmm0, %xmm1
+    movsd (%rsp), %xmm0
+    add $16, %rsp
+    call exponenciacao
+
+    call print_double
+    jmp fim_numero
+
+prep_comb:
+    sub $16, %rsp
+    movsd %xmm0, (%rsp)
+    call le_operando
+    movsd %xmm0, %xmm1
+    movsd (%rsp), %xmm0
+    add $16, %rsp
+    call combinacao
+    cvtsi2sd %rax, %xmm0
+
+    call print_double
+    jmp fim_numero
+
+prep_arranjo:
+    sub $16, %rsp
+    movsd %xmm0, (%rsp)
+    call le_operando
+    movsd %xmm0, %xmm1
+    movsd (%rsp), %xmm0
+    add $16, %rsp
+    call arranjo
+    cvtsi2sd %rax, %xmm0
+
+
+    call print_double
+    jmp fim_numero
+
+prep_fatorial:
+
+    call fatorial
+    cvtsi2sd %rax, %xmm0
+
+    call print_double
+    jmp fim_numero
+
+prep_log:
+    sub $16, %rsp
+    movsd %xmm0, (%rsp)
+    call le_operando
+    movsd %xmm0, %xmm1
+    movsd (%rsp), %xmm0
+    add $16, %rsp
+    call logaritmo
+
+    call print_double
+    jmp fim_numero
+
+prep_prox_primo:
+
+    call prox_primo
+    cvtsi2sd %rax, %xmm0
+
+    call print_double
+    jmp fim_numero
+
+prep_inverso:
+
+    call inverso
+
+    call print_double
+    jmp fim_numero
+
+prep_raiz:
+
+    call raiz
+
+    call print_double
+    jmp fim_numero
+
+fim_numero:
+    mov $0, %rax
+    jmp fim_scan
 
 nao_numero:
+    xor %rax, %rax
+    movl (%rdi), %eax
+    cmpl $0x74697865, %eax # exit ao contrario kkkkkkkkk
+    je exit
 
+    mov $0, %rax
+    jmp fim_scan
+
+exit:
+    mov $1, %rax
+    jmp fim_scan
+var:
 
 fim_scan:
     mov %rbp, %rsp

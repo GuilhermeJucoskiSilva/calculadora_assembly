@@ -2,7 +2,8 @@
 # TODO ARRUMAR A ORDEM DE PARÂMETROS
 
 
-.global calculadora        # Torna a função visível para o main.s
+.globl calculadora        # Torna a função visível para o main.s
+.globl soma, subtracao, multiplicacao, divisao, exponenciacao, combinacao, raiz, arranjo, fatorial, logaritmo, inverso, prox_primo
 
 .bss
     .comm   operando, 8    # Double
@@ -67,7 +68,7 @@ loop_operador:
     cmp $'^', %al
     je prep_exp
     cmp $'c', %al
-    je prep_comp
+    je prep_comb
     cmp $'a', %al
     je prep_arranjo
     cmp $'!', %al
@@ -206,7 +207,7 @@ prep_exp:
     call print_double
     jmp calculadora_fim
 
-prep_comp:
+prep_comb:
     sub $16, %rsp
     movsd operando, %xmm0
     movsd %xmm0, (%rsp)
