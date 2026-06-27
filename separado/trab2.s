@@ -9,16 +9,29 @@
     double_zero: .double 0.0
     double_um:  .double 1.0
     double_dez: .double 10.0
-    aura: .double 504.95462
+    aura: .double -145.001
 
 .text
 main:
     push %rbp
     mov %rsp, %rbp
 
-    call scan
+    movsd aura, %xmm0
+
+    call print_double
+
+    mov %rbp, %rsp
+    pop %rbp
+    ret
+
+
+# Printa o número que está em xmm0
+print_double:
+    push %rbp
+    mov %rsp, %rbp
 
     call cvtf2s
+
     mov $string_saida, %rsi
     mov $1, %rdi
     mov $1, %rax
@@ -28,6 +41,7 @@ main:
     mov %rbp, %rsp
     pop %rbp
     ret
+
 
 # Recebe um número float em %xmm0, tranforma-o em string
 # e armazena na variável string_saida
@@ -62,15 +76,17 @@ corpo_converte:
 
 loop_parte_fracionaria:
     mulsd %xmm3, %xmm0
-    movsd %xmm0, %xmm4
-    roundsd $0x01, %xmm4, %xmm1
-    subsd %xmm1, %xmm4
-    ucomisd double_zero, %xmm4
+    xor %rdi, %rdi
+    cvttsd2si %xmm0, %rdi
+    add $48, %di
+    movw %di, (%rsi)
+    add $2, %rsi
+    roundsd $0x01, %xmm0, %xmm1
+    subsd %xmm1, %xmm0
+    ucomisd double_zero, %xmm0
     jne loop_parte_fracionaria
 
 fim_loop_parte_fracionaria:
-    cvttsd2si %xmm0, %rdi
-    call cvti2s
     movw $'\n', (%rsi)
     add $2, %rsi
 
@@ -79,7 +95,6 @@ finaliza_converte:
     mov %rbp, %rsp
     pop %rbp
     ret
-
 
 # Recebe um inteiro em %rdi, converte ele para string e adiciona os
 # caracteres na enderço armazenado em %rsi
