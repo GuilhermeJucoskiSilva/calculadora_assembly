@@ -5,6 +5,7 @@
 .bss
     .comm string_saida, 100
     .comm string_entrada, 100
+    .comm tabela, 468 # 26 slots de 18 bytes
 .section .rodata
     double_zero: .double 0.0
     double_um:  .double 1.0
@@ -12,8 +13,11 @@
     aura: .double -145.001
     mensagem_input: .asciz "Digite uma expressão: "
     len_mensagem_input = .-mensagem_input
+    mensagem_erro: .asciz "Entrada Inválida!\n"
+    len_mensagem_erro = .-mensagem_erro
+    mensagem_erro_var: .asciz "Variável não declarada!\n"
+    len_mensagem_erro_var = .-mensagem_erro_var
     bl: .asciz "\n"
-
 .text
 main:
     push %rbp
@@ -176,7 +180,7 @@ scan:
 numero:
     call le_operando
 
-
+calculadora:
     mov (%rdi), %al
     inc %rdi
 
@@ -210,7 +214,9 @@ numero:
 prep_soma:
     sub $16, %rsp
     movsd %xmm0, (%rsp)
-    call le_operando
+    call busca_operando
+    cmp $1, %rax
+    je erro_entrada
     movsd %xmm0, %xmm1
     movsd (%rsp), %xmm0
     add $16, %rsp
@@ -222,7 +228,9 @@ prep_soma:
 prep_sub:
     sub $16, %rsp
     movsd %xmm0, (%rsp)
-    call le_operando
+    call busca_operando
+    cmp $1, %rax
+    je erro_entrada
     movsd %xmm0, %xmm1
     movsd (%rsp), %xmm0
     add $16, %rsp
@@ -235,7 +243,9 @@ prep_sub:
 prep_mult:
     sub $16, %rsp
     movsd %xmm0, (%rsp)
-    call le_operando
+    call busca_operando
+    cmp $1, %rax
+    je erro_entrada
     movsd %xmm0, %xmm1
     movsd (%rsp), %xmm0
     add $16, %rsp
@@ -248,7 +258,9 @@ prep_mult:
 prep_div:
     sub $16, %rsp
     movsd %xmm0, (%rsp)
-    call le_operando
+    call busca_operando
+    cmp $1, %rax
+    je erro_entrada
     movsd %xmm0, %xmm1
     movsd (%rsp), %xmm0
     add $16, %rsp
@@ -260,7 +272,9 @@ prep_div:
 prep_exp:
     sub $16, %rsp
     movsd %xmm0, (%rsp)
-    call le_operando
+    call busca_operando
+    cmp $1, %rax
+    je erro_entrada
     movsd %xmm0, %xmm1
     movsd (%rsp), %xmm0
     add $16, %rsp
@@ -272,7 +286,9 @@ prep_exp:
 prep_comb:
     sub $16, %rsp
     movsd %xmm0, (%rsp)
-    call le_operando
+    call busca_operando
+    cmp $1, %rax
+    je erro_entrada
     movsd %xmm0, %xmm1
     movsd (%rsp), %xmm0
     add $16, %rsp
@@ -285,7 +301,9 @@ prep_comb:
 prep_arranjo:
     sub $16, %rsp
     movsd %xmm0, (%rsp)
-    call le_operando
+    call busca_operando
+    cmp $1, %rax
+    je erro_entrada
     movsd %xmm0, %xmm1
     movsd (%rsp), %xmm0
     add $16, %rsp
@@ -307,7 +325,9 @@ prep_fatorial:
 prep_log:
     sub $16, %rsp
     movsd %xmm0, (%rsp)
-    call le_operando
+    call busca_operando
+    cmp $1, %rax
+    je erro_entrada
     movsd %xmm0, %xmm1
     movsd (%rsp), %xmm0
     add $16, %rsp
@@ -339,7 +359,7 @@ prep_raiz:
     jmp fim_numero
 
 fim_numero:
-    mov $0, %rax
+    xor %rax, %rax
     jmp fim_scan
 
 nao_numero:
@@ -348,19 +368,128 @@ nao_numero:
     cmpl $0x74697865, %eax # exit ao contrario kkkkkkkkk
     je exit
 
-    mov $0, %rax
+    cmpb $'z', (%rdi)
+    ja erro_entrada
+
+    cmpb $'(', 1(%rdi)
+    je funcoes
+
+var:
+    cmpb $'=', 1(%rdi)
+    je def_var
+le_var:
+
+    call busca_operando
+    cmp $1, %rax
+    je erro_entrada
+
+    cmpb $'\n', 1(%rdi)
+    je print_var
+
+    inc %rdi
+    jmp calculadora
+
+print_var:
+    call print_double
+    xor %rax, %rax
+    jmp fim_scan
+
+def_var:
+
+    xor %rax, %rax
+    movb (%rdi), %al
+    sub $'a', %al
+    mov $18, %rcx
+    mul %rcx
+
+    mov $tabela, %rsi
+    add %rax, %rsi
+
+    movb $1, (%rsi)
+    inc %rsi
+    add $2, %rdi
+    push %rsi
+    call busca_operando
+    pop %rsi
+    movsd %xmm0, (%rsi)
+
+    xor %rax, %rax
+    jmp fim_scan
+
+funcoes:
+
+    xor %rax, %rax  # código para loopar
     jmp fim_scan
 
 exit:
     mov $1, %rax
     jmp fim_scan
-var:
+
+
+erro_entrada:
+    mov $1, %rax
+    mov $len_mensagem_erro, %rdx
+    mov $1, %rdi
+    mov $mensagem_erro, %rsi
+    syscall
+
+    xor %rax, %rax  # Código para loopar
 
 fim_scan:
     mov %rbp, %rsp
     pop %rbp
     ret
 
+
+# Busca o operando referente a os próximos caracteres
+# da string apontada por %rdi
+# se tiver um erro ele retorna -1 em rax
+busca_operando:
+    push %rbp
+    mov %rsp, %rbp
+
+
+    cmpb $'-', (%rdi)
+    je busca_numero
+    cmpb $'0', (%rdi)
+    jb busca_letra
+    cmpb $'9', (%rdi)
+    ja busca_letra
+
+busca_numero:
+    call le_operando
+    jmp fim_busca_operando
+
+busca_letra:
+
+    xor %rax, %rax
+    movb (%rdi), %al
+    sub $'a', %al # ID da letra 0 - 25
+
+    mov $18, %rcx
+    mul %rcx
+
+    mov $tabela, %rsi
+    add %rax, %rsi
+
+    cmpb $0, (%rsi)
+    je erro_letra
+    cmpb $1, (%rsi)
+    ja erro_letra
+
+    inc %rsi
+    movsd (%rsi), %xmm0
+    mov $0, %rax
+    jmp fim_busca_operando
+
+erro_letra:
+    mov $1, %rax
+
+
+fim_busca_operando:
+    mov %rbp, %rsp
+    pop %rbp
+    ret
 
 
 # Faz a leitura de um operando completo a partir
