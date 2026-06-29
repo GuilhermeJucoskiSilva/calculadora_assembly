@@ -11,17 +11,27 @@
     double_um:  .double 1.0
     double_dez: .double 10.0
     aura: .double -145.001
-    mensagem_input: .asciz "Digite uma expressão: "
+    mensagem_input: .asciz "PIHS/Trabalho_2 $ "
     len_mensagem_input = .-mensagem_input
     mensagem_erro: .asciz "Entrada Inválida!\n"
     len_mensagem_erro = .-mensagem_erro
     mensagem_erro_var: .asciz "Variável não declarada!\n"
     len_mensagem_erro_var = .-mensagem_erro_var
+    mensagem_start: .asciz "-----===Calculadora Assembly===-----\n\n"
+    len_mensagem_start = .-mensagem_start
+    mensagem_exit: .asciz "---=== Até Mais ===---\n"
+    len_mensagem_exit = .-mensagem_exit
     bl: .asciz "\n"
 .text
 main:
     push %rbp
     mov %rsp, %rbp
+
+    mov $1, %rax
+    mov $0, %rdi
+    mov $len_mensagem_start, %rdx
+    mov $mensagem_start, %rsi
+    syscall
 
 loop_scan:
     mov $string_saida, %rdi
@@ -38,6 +48,12 @@ loop_scan:
     call scan
     cmp $1, %rax
     jne loop_scan
+
+    mov $1, %rax
+    mov $0, %rdi
+    mov $len_mensagem_exit, %rdx
+    mov $mensagem_exit, %rsi
+    syscall
 
     mov %rbp, %rsp
     pop %rbp
@@ -172,46 +188,30 @@ scan:
     syscall
 
     mov $string_entrada, %rdi
-    cmpb $'a', (%rdi)
-    jb numero
+    call verifica_numero
+    cmp $0, %rax
+    je numero
 
     jmp nao_numero
 
 numero:
     call le_operando
-
-calculadora:
+corpo_calc:
+    xor %rax, %rax
     mov (%rdi), %al
+    call verifica_operador
+    cmp $1, %rax
+    je erro_entrada
+    xor %rax, %rax
+    mov (%rdi), %al
+    cmp $1, %rcx
+    jne calcula
+
+pega_segundo_op: # Aqui o segundo op pode ser var ou func
     inc %rdi
-
-    cmp $'+', %al
-    je prep_soma
-    cmp $'-', %al
-    je prep_sub
-    cmp $'*', %al
-    je prep_mult
-    cmp $'/', %al
-    je prep_div
-    cmp $'^', %al
-    je prep_exp
-    cmp $'c', %al
-    je prep_comb
-    cmp $'a', %al
-    je prep_arranjo
-    cmp $'!', %al
-    je prep_fatorial
-    cmp $'i', %al
-    je prep_inverso
-    cmp $'r', %al
-    je prep_raiz
-    cmp $'l', %al
-    je prep_log
-    cmp $'p', %al
-    je prep_prox_primo
-
-    # Se não for, deu erro
-
-prep_soma:
+    cmpb $'\n', (%rdi)
+    je erro_entrada
+    push %rax
     sub $16, %rsp
     movsd %xmm0, (%rsp)
     call busca_operando
@@ -220,145 +220,12 @@ prep_soma:
     movsd %xmm0, %xmm1
     movsd (%rsp), %xmm0
     add $16, %rsp
-    call soma
+    pop %rax
 
+calcula:
+    call calculadora
     call print_double
-    jmp fim_numero
 
-prep_sub:
-    sub $16, %rsp
-    movsd %xmm0, (%rsp)
-    call busca_operando
-    cmp $1, %rax
-    je erro_entrada
-    movsd %xmm0, %xmm1
-    movsd (%rsp), %xmm0
-    add $16, %rsp
-    call subtracao
-
-    call print_double
-    jmp fim_numero
-
-
-prep_mult:
-    sub $16, %rsp
-    movsd %xmm0, (%rsp)
-    call busca_operando
-    cmp $1, %rax
-    je erro_entrada
-    movsd %xmm0, %xmm1
-    movsd (%rsp), %xmm0
-    add $16, %rsp
-    call multiplicacao
-
-    call print_double
-    jmp fim_numero
-
-
-prep_div:
-    sub $16, %rsp
-    movsd %xmm0, (%rsp)
-    call busca_operando
-    cmp $1, %rax
-    je erro_entrada
-    movsd %xmm0, %xmm1
-    movsd (%rsp), %xmm0
-    add $16, %rsp
-    call divisao
-
-    call print_double
-    jmp fim_numero
-
-prep_exp:
-    sub $16, %rsp
-    movsd %xmm0, (%rsp)
-    call busca_operando
-    cmp $1, %rax
-    je erro_entrada
-    movsd %xmm0, %xmm1
-    movsd (%rsp), %xmm0
-    add $16, %rsp
-    call exponenciacao
-
-    call print_double
-    jmp fim_numero
-
-prep_comb:
-    sub $16, %rsp
-    movsd %xmm0, (%rsp)
-    call busca_operando
-    cmp $1, %rax
-    je erro_entrada
-    movsd %xmm0, %xmm1
-    movsd (%rsp), %xmm0
-    add $16, %rsp
-    call combinacao
-    cvtsi2sd %rax, %xmm0
-
-    call print_double
-    jmp fim_numero
-
-prep_arranjo:
-    sub $16, %rsp
-    movsd %xmm0, (%rsp)
-    call busca_operando
-    cmp $1, %rax
-    je erro_entrada
-    movsd %xmm0, %xmm1
-    movsd (%rsp), %xmm0
-    add $16, %rsp
-    call arranjo
-    cvtsi2sd %rax, %xmm0
-
-
-    call print_double
-    jmp fim_numero
-
-prep_fatorial:
-
-    call fatorial
-    cvtsi2sd %rax, %xmm0
-
-    call print_double
-    jmp fim_numero
-
-prep_log:
-    sub $16, %rsp
-    movsd %xmm0, (%rsp)
-    call busca_operando
-    cmp $1, %rax
-    je erro_entrada
-    movsd %xmm0, %xmm1
-    movsd (%rsp), %xmm0
-    add $16, %rsp
-    call logaritmo
-
-    call print_double
-    jmp fim_numero
-
-prep_prox_primo:
-
-    call prox_primo
-    cvtsi2sd %rax, %xmm0
-
-    call print_double
-    jmp fim_numero
-
-prep_inverso:
-
-    call inverso
-
-    call print_double
-    jmp fim_numero
-
-prep_raiz:
-
-    call raiz
-
-    call print_double
-    jmp fim_numero
-
-fim_numero:
     xor %rax, %rax
     jmp fim_scan
 
@@ -387,7 +254,7 @@ le_var:
     je print_var
 
     inc %rdi
-    jmp calculadora
+    jmp corpo_calc
 
 print_var:
     call print_double
@@ -395,7 +262,6 @@ print_var:
     jmp fim_scan
 
 def_var:
-
     xor %rax, %rax
     movb (%rdi), %al
     sub $'a', %al
@@ -418,6 +284,122 @@ def_var:
 
 funcoes:
 
+    mov %rdi, %rsi
+    inc %rsi ## rsi aponta para o primeiro (
+
+loop_procura_igual:
+    inc %rsi
+    cmpb $')', (%rsi)
+    jne loop_procura_igual
+    cmpb $'=', 1(%rsi)
+    je def_func
+
+# le func
+
+def_func:
+    xor %rax, %rax
+    movb (%rdi), %al
+    sub $'a', %al
+    mov $18, %rcx
+    mul %rcx
+
+    add $2, %rdi
+    cmpb $')', (%rdi)
+    je func_zero_p
+    cmpb $'z', (%rdi)
+    ja erro_entrada
+    cmpb $'a', (%rdi)
+    jb erro_entrada
+
+    xor %rdx, %rdx
+    movb (%rdi), %dl # %dl tem o primeiro parametro
+
+    inc %rdi
+    cmpb $')', (%rdi)
+    je func_um_p
+    cmpb $',', (%rdi)
+    jne erro_entrada
+
+    inc %rdi
+
+    cmpb $'z', (%rdi)
+    ja erro_entrada
+    cmpb $'a', (%rdi)
+    jb erro_entrada
+
+    xor %rcx, %rcx
+    movb (%rdi), %cl # %cl tem o segundo parametro
+
+    cmpb $')', 1(%rdi)
+    je func_dois_p
+
+    jmp erro_entrada
+
+func_zero_p:
+    add $2, %rdi
+    mov $tabela, %rsi
+    add %rax, %rsi
+    push %rsi ## %rsi tem o endereço da func
+
+    call verifica_numero
+    cmp $1, %rax
+    je erro_entrada
+
+    call le_operando # xmm0 tem o op1
+    cmpb $'\n', (%rdi)
+    je func_zero_p_sem_operador
+    jmp func_zero_p_com_operador
+
+func_zero_p_sem_operador:
+    pop %rsi
+    movb $2, (%rsi)
+    add $8, %rsi
+    movsd %xmm0, (%rsi)
+
+    xor %rax, %rax
+    jmp fim_scan
+
+func_zero_p_com_operador:
+    call verifica_operador
+    cmp $1, %rax
+    je erro_entrada
+    movb (%rdi), %al
+    cmp $0, %rcx
+    je func_zero_p_com_operador_escreve
+
+    inc %rdi
+    xor %rcx, %rcx
+    mov %al, %cl
+    call verifica_numero
+    cmp $1, %rax
+    je erro_entrada
+    mov %cl, %al
+
+    sub $16, %rsp
+    movsd %xmm0, (%rsp)
+    call le_operando
+    movsd %xmm0, %xmm1
+    movsd (%rsp), %xmm0
+    add $16, %rsp
+    jmp func_zero_p_com_operador_escreve
+
+func_zero_p_com_operador_escreve:
+
+    pop %rsi
+    movb $3, (%rsi)
+    add $8, %rsi
+    movsd %xmm0, (%rsi)
+    inc %rsi
+    movb %al, (%rsi)
+    inc %rsi
+    movsd %xmm1, (%rsi)
+
+    xor %rax, %rax
+    jmp fim_scan
+func_um_p:
+
+func_dois_p:
+
     xor %rax, %rax  # código para loopar
     jmp fim_scan
 
@@ -436,6 +418,88 @@ erro_entrada:
     xor %rax, %rax  # Código para loopar
 
 fim_scan:
+    mov %rbp, %rsp
+    pop %rbp
+    ret
+
+# Verifica se o operador apontado por %rdi é
+# válido. Retorna 1 caso não seja e 0 caso seja em Rax
+# retorna em %rcx 0 caso não precise de outro operando e 1 caso precise
+verifica_operador:
+    push %rbp
+    mov %rsp, %rbp
+
+    xor %rax, %rax
+    movb (%rdi), %al
+
+    cmp $'+', %al
+    je segundo_op
+    cmp $'-', %al
+    je segundo_op
+    cmp $'*', %al
+    je segundo_op
+    cmp $'/', %al
+    je segundo_op
+    cmp $'^', %al
+    je segundo_op
+    cmp $'c', %al
+    je segundo_op
+    cmp $'a', %al
+    je segundo_op
+    cmp $'!', %al
+    je op_valido
+    cmp $'i', %al
+    je op_valido
+    cmp $'r', %al
+    je op_valido
+    cmp $'l', %al
+    je segundo_op
+    cmp $'p', %al
+    je op_valido
+
+
+    mov $1, %rax
+    jmp fim_verifica_operador
+segundo_op:
+    xor %rax, %rax
+    mov $1, %rcx
+    jmp fim_verifica_operador
+op_valido:
+    xor %rax, %rax
+    xor %rcx, %rcx
+
+fim_verifica_operador:
+    mov %rbp, %rsp
+    pop %rbp
+    ret
+
+# Verifica se o que está sendo apontado por %rdi é
+# um número ou não
+# se começa com - e tem numero depois ou começa com numero
+verifica_numero:
+    push %rbp
+    mov %rsp, %rbp
+
+    cmpb $'-', (%rdi)
+    je eh_negativo
+    cmpb $'0', (%rdi)
+    jb n_numero
+    cmpb $'9', (%rdi)
+    ja n_numero
+    jmp eh_numero
+
+eh_negativo:
+    cmpb $'0', 1(%rdi)
+    jb n_numero
+    cmpb $'9', 1(%rdi)
+    ja n_numero
+
+eh_numero:
+    mov $0, %rax
+    jmp fim_verifica_numero
+n_numero:
+    mov $1, %rax
+fim_verifica_numero:
     mov %rbp, %rsp
     pop %rbp
     ret
@@ -627,3 +691,115 @@ fim_le_valor:
     mov %rbp, %rsp
     pop %rbp
     ret
+
+
+
+# Recebe o primeiro operando em %xmm0 o segundo em %xmm1 e
+# o operador em %al. O resultado é em %xmm0 e %xmm1 tem o código de erro
+calculadora:
+    push %rbp
+    mov %rsp, %rbp
+
+    cmp $'+', %al
+    je prep_soma
+    cmp $'-', %al
+    je prep_sub
+    cmp $'*', %al
+    je prep_mult
+    cmp $'/', %al
+    je prep_div
+    cmp $'^', %al
+    je prep_exp
+    cmp $'c', %al
+    je prep_comb
+    cmp $'a', %al
+    je prep_arranjo
+    cmp $'!', %al
+    je prep_fatorial
+    cmp $'i', %al
+    je prep_inverso
+    cmp $'r', %al
+    je prep_raiz
+    cmp $'l', %al
+    je prep_log
+    cmp $'p', %al
+    je prep_prox_primo
+
+    jmp erro_calc
+
+    prep_soma:
+    call soma
+    jmp sucesso_calc
+
+    prep_sub:
+    call subtracao
+    jmp sucesso_calc
+
+    prep_mult:
+    call multiplicacao
+    jmp sucesso_calc
+
+    prep_div:
+    call divisao
+    jmp sucesso_calc
+
+    prep_exp:
+    call exponenciacao
+    jmp sucesso_calc
+
+    prep_comb:
+    call combinacao
+    cvtsi2sd %rax, %xmm0
+    jmp sucesso_calc
+
+    prep_arranjo:
+
+    call arranjo
+    cvtsi2sd %rax, %xmm0
+    jmp sucesso_calc
+
+    prep_fatorial:
+
+    call fatorial
+    cvtsi2sd %rax, %xmm0
+    jmp sucesso_calc
+
+    prep_log:
+
+    call logaritmo
+    jmp sucesso_calc
+
+    prep_prox_primo:
+    call prox_primo
+    cvtsi2sd %rax, %xmm0
+    jmp sucesso_calc
+
+    prep_inverso:
+    call inverso
+    jmp sucesso_calc
+
+    prep_raiz:
+    call raiz
+    jmp sucesso_calc
+
+sucesso_calc:
+    pxor %xmm1, %xmm1
+    jmp fim_calc
+
+erro_calc:
+    movsd double_um, %xmm0
+
+fim_calc:
+    mov %rbp, %rsp
+    pop %rbp
+    ret
+
+
+# #sub $16, %rsp
+# movsd %xmm0, (%rsp)
+# call busca_operando
+# cmp $1, %rax
+# je erro_entrada
+# movsd %xmm0, %xmm1
+# movsd (%rsp), %xmm0
+# add $16, %rsp
