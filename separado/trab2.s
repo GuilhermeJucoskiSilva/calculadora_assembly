@@ -295,10 +295,19 @@ loop_procura_igual:
     cmpb $'=', 1(%rsi)
     je def_func
 
-# le func
+le_func:
+   
+    call busca_operando
+    cmp $1, %rax
+    je erro_entrada
+    jmp printa_func
+    
+
+printa_func:
+    call print_double
     xor %rax, %rax
     jmp fim_scan
-
+    
 def_func:
     xor %rax, %rax
     movb (%rdi), %al
@@ -382,23 +391,24 @@ func_zero_p_com_operador:
 
     sub $16, %rsp
     movsd %xmm0, (%rsp)
+    push %rax
     call le_operando
+    pop %rax
     movsd %xmm0, %xmm1
     movsd (%rsp), %xmm0
     add $16, %rsp
     jmp func_zero_p_com_operador_escreve
 
-func_zero_p_com_operador_escreve:
+func_zero_p_com_operador_escreve: 
 
     pop %rsi
     movb $3, (%rsi)
-    inc %rsi
-    movsd %xmm0, (%rsi)
-    inc %rsi
-    movb %al, (%rsi)
-    inc %rsi
-    movsd %xmm1, (%rsi)
-
+    add $1, %rsi         
+    movsd %xmm0, (%rsi)  
+    add $8, %rsi         
+    movb %al, (%rsi)     
+    add $1, %rsi        
+    movsd %xmm1, (%rsi)  
     xor %rax, %rax
     jmp fim_scan
 
@@ -765,10 +775,51 @@ busca_letra:
     cmpb $9, (%rsi)
     ja erro_letra
 
+    cmpb $1, (%rsi)       # variável
+    je busca_var
+
+    cmpb $'(', 1(%rdi)   
+    jne erro_letra        
+
+
+    cmpb $2, (%rsi)
+    je busca_var #busca funcao zero parâm sem operandos
+    cmpb $3, (%rsi)
+    je busca_f_zero_p
+    #cmpb $4, (%rsi)
+    #je
+    #cmpb $5, (%rsi)
+    #je
+    #cmpb $6, (%rsi)
+    #je
+    #cmpb $7, (%rsi)
+    #je
+    #cmpb $8, (%rsi)
+    #je
+    #cmpb $9, (%rsi)
+    #je
+
+busca_var:
     inc %rsi
     movsd (%rsi), %xmm0
     mov $0, %rax
     jmp fim_busca_operando
+
+busca_f_zero_p:
+    
+    inc %rsi          
+    movsd (%rsi), %xmm0  
+    add $8, %rsi        
+    movb (%rsi), %al     
+    add $1, %rsi         
+    movsd (%rsi), %xmm1  
+
+    call calculadora
+    
+    mov $0, %rax
+    jmp fim_busca_operando
+
+
 
 erro_letra:
     mov $1, %rax
