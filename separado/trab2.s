@@ -497,7 +497,7 @@ func_p_primeiro_escreve:
     movb $5, (%rsi)
     inc %rsi
     movsd %xmm0, (%rsi)
-    inc %rsi
+    add $8, %rsi
     movb %al, (%rsi)
 
     xor %rax, %rax
@@ -507,7 +507,7 @@ func_p_primeiro_escreve:
 func_p_primeiro_segundo:
     pop %rsi
     movb $6, (%rsi)
-    add $9, %rsi
+    inc %rsi
     movb %al, (%rsi) ## 6+
 
 func_p_segundo:
@@ -515,7 +515,7 @@ func_p_segundo:
     movb $7, (%rsi)
     inc %rsi
     movsd %xmm0, (%rsi)
-    inc %rsi
+    add $8, %rsi
     movb %al, (%rsi)
 
     xor %rax, %rax
@@ -786,14 +786,14 @@ busca_letra:
     je busca_var #busca funcao zero parâm sem operandos
     cmpb $3, (%rsi)
     je busca_f_zero_p
-    #cmpb $4, (%rsi)
-    #je
-    #cmpb $5, (%rsi)
-    #je
-    #cmpb $6, (%rsi)
-    #je
-    #cmpb $7, (%rsi)
-    #je
+    cmpb $4, (%rsi)
+    je busca_f_so_p
+    cmpb $5, (%rsi)
+    je busca_pc
+    cmpb $6, (%rsi)
+    je busca_p_p
+    cmpb $7, (%rsi)
+    je busca_p_segundo
     #cmpb $8, (%rsi)
     #je
     #cmpb $9, (%rsi)
@@ -819,7 +819,60 @@ busca_f_zero_p:
     mov $0, %rax
     jmp fim_busca_operando
 
+busca_f_so_p:
+    add $2, %rdi
+    call le_operando
+    mov $0, %rax
+    jmp fim_busca_operando
 
+busca_pc:
+    add $2, %rdi
+    push %rsi
+    call le_operando
+    pop %rsi
+    
+    inc %rsi
+    movsd (%rsi), %xmm1
+    add $8, %rsi
+    movb (%rsi), %al
+
+    call calculadora    
+
+    mov $0, %rax
+    jmp fim_busca_operando
+
+busca_p_p:
+    inc %rsi
+    
+    add $2, %rdi
+    push %rsi
+    call le_operando
+    pop %rsi
+    movsd %xmm0, %xmm1
+
+    movb (%rsi), %al
+
+    call calculadora
+
+    mov $0, %rax
+    jmp fim_busca_operando
+
+busca_p_segundo:
+    add $2, %rdi
+    push %rsi
+    call le_operando
+    pop %rsi
+    movsd %xmm0, %xmm1
+    
+    inc %rsi
+    movsd (%rsi), %xmm0
+    add $8, %rsi
+    movb (%rsi), %al
+
+    call calculadora    
+
+    mov $0, %rax
+    jmp fim_busca_operando
 
 erro_letra:
     mov $1, %rax
@@ -1073,3 +1126,53 @@ fim_calc:
 # ler 1 bytes
 # descobrir op code
 # dependendo do tipo a gente vai ler de um jeito
+
+# ============================================================================
+# Tabela de OpCodes da Estrutura de Memória
+# ----------------------------------------------------------------------------
+# 0 - Vazio / Nulo
+#     Posição de memória sem declaração válida. Qualquer tentativa de acessar
+#     uma letra associada a este opcode gera uma mensagem de erro.
+#     Exemplo: (qualquer letra não definida)
+#
+# 1 - Variável Simples
+#     Armazena um valor de ponto flutuante (8 bytes) imediatamente após o
+#     opcode. O valor é estático.
+#     Exemplo: a = 5
+#
+# 2 - Função sem Parâmetros
+#     Funciona como uma variável estática durante a busca, retornando um valor
+#     constante sem realizar operações.
+#     Exemplo: f() = 20
+#
+# 3 - Função sem Parâmetros (Expressão)
+#     Armazena operando 1, operador e operando 2. A expressão é avaliada toda
+#     vez que a função é chamada.
+#     Exemplo: f() = 20 + 10
+#
+# 4 - Função Identidade
+#     Retorna exatamente o parâmetro recebido, ignorando quaisquer operadores
+#     ou valores adicionais.
+#     Exemplo: f(x) = x
+#
+# 5 - Função (Parâmetro + Constante)
+#     A expressão inicia com o parâmetro, seguida de um operador matemático e
+#     uma constante.
+#     Exemplo: f(x) = x + 2
+#
+# 6 - Função (Parâmetro + Parâmetro)
+#     O parâmetro é utilizado em ambos os operandos da operação.
+#     Exemplo: f(x) = x * x
+#
+# 7 - Função (Constante + Parâmetro)
+#     A expressão inicia com uma constante, seguida do operador e do parâmetro.
+#     Exemplo: f(x) = 2 + x
+#
+# 8 - Função com 2 Parâmetros (Ordem XY)
+#     Utiliza os dois parâmetros exatamente na ordem em que foram declarados.
+#     Exemplo: f(x, y) = x - y
+#
+# 9 - Função com 2 Parâmetros (Ordem YX)
+#     Utiliza os dois parâmetros na ordem inversa da declaração.
+#     Exemplo: f(x, y) = y - x
+# ============================================================================
