@@ -10,7 +10,6 @@
     double_zero: .double 0.0
     double_um:  .double 1.0
     double_dez: .double 10.0
-    aura: .double -145.001
     mensagem_input: .asciz "PIHS/Trabalho_2 $ "
     len_mensagem_input = .-mensagem_input
     mensagem_erro: .asciz "Entrada Inválida!\n"
@@ -351,7 +350,7 @@ func_zero_p:
     cmp $1, %rax
     je erro_entrada
 
-    call le_operando # xmm0 tem o op1
+    call le_operando ## xmm0 tem o op1
     cmpb $'\n', (%rdi)
     je func_zero_p_sem_operador
     jmp func_zero_p_com_operador
@@ -359,7 +358,7 @@ func_zero_p:
 func_zero_p_sem_operador:
     pop %rsi
     movb $2, (%rsi)
-    add $8, %rsi
+    inc %rsi
     movsd %xmm0, (%rsi)
 
     xor %rax, %rax
@@ -393,7 +392,7 @@ func_zero_p_com_operador_escreve:
 
     pop %rsi
     movb $3, (%rsi)
-    add $8, %rsi
+    inc %rsi
     movsd %xmm0, (%rsi)
     inc %rsi
     movb %al, (%rsi)
@@ -422,8 +421,8 @@ func_um_p:
     cmp $1, %rax
     je erro_entrada
     pop %rax
-    cmp $1, %rcx
-    jne func_zero_p_com_operador_escreve ## f(x)=20l
+    cmp $0, %rcx
+    je func_zero_p_com_operador_escreve ## f(x)=20l
 
 
     inc %rdi
@@ -435,6 +434,7 @@ func_um_p:
     cmp $1, %rax
     je erro_entrada
 
+    #f()=20+20
     sub $16, %rsp
     movsd %xmm0, (%rsp)
     call le_operando
@@ -446,7 +446,7 @@ func_um_p:
     jmp func_zero_p_com_operador_escreve
 
 
-func_p_primeiro:
+func_p_primeiro: # f(x)=x! x+2 x+x
     inc %rdi
     cmpb $'\n', (%rdi)
     je func_so_p
@@ -457,7 +457,7 @@ func_p_primeiro:
     cmp $1, %rax
     je erro_entrada
     pop %rax
-    cmp $1, %rcx
+    cmp $0, %rcx
     je func_p_primeiro_escreve
 
     inc %rdi
@@ -498,13 +498,15 @@ func_p_primeiro_segundo:
     pop %rsi
     movb $6, (%rsi)
     add $9, %rsi
-    movb %al, (%rsi)
+    movb %al, (%rsi) ## 6+
 
 func_p_segundo:
     pop %rsi
     movb $7, (%rsi)
     inc %rsi
     movsd %xmm0, (%rsi)
+    inc %rsi
+    movb %al, (%rsi)
 
     xor %rax, %rax
     jmp fim_scan
@@ -522,7 +524,7 @@ func_dois_p:
 
     jmp erro_entrada ## Não é X nem Y mas é letra
 
-func_dois_p_um_inutil:
+func_dois_p_um_inutil: ## f(x,y) -> f(x) f(y) f()
     push %rdx
     push %rcx
     push %rdi
@@ -729,7 +731,7 @@ fim_verifica_numero:
 
 # Busca o operando referente a os próximos caracteres
 # da string apontada por %rdi
-# se tiver um erro ele retorna -1 em rax
+# se tiver um erro ele retorna 1 em rax
 busca_operando:
     push %rbp
     mov %rsp, %rbp
@@ -760,7 +762,7 @@ busca_letra:
 
     cmpb $0, (%rsi)
     je erro_letra
-    cmpb $1, (%rsi)
+    cmpb $9, (%rsi)
     ja erro_letra
 
     inc %rsi
@@ -828,7 +830,7 @@ fim_loop_divide_parte_frac:
 fim_parte_frac:
     movsd double_zero, %xmm2
     ucomisd %xmm2, %xmm0
-    jb soma_negativo #negativo
+    jb soma_negativo ##negativo
     addsd %xmm1, %xmm0
     jmp fim_le_operando
 soma_negativo:
@@ -1016,12 +1018,7 @@ fim_calc:
     pop %rbp
     ret
 
-
-# #sub $16, %rsp
-# movsd %xmm0, (%rsp)
-# call busca_operando
-# cmp $1, %rax
-# je erro_entrada
-# movsd %xmm0, %xmm1
-# movsd (%rsp), %xmm0
-# add $16, %rsp
+# f -> endereço rsi
+# ler 1 bytes
+# descobrir op code
+# dependendo do tipo a gente vai ler de um jeito
