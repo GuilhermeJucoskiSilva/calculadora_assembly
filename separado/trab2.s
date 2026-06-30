@@ -289,12 +289,16 @@ funcoes:
 
 loop_procura_igual:
     inc %rsi
+    cmpb $'\n', (%rsi)
+    je erro_entrada
     cmpb $')', (%rsi)
     jne loop_procura_igual
     cmpb $'=', 1(%rsi)
     je def_func
 
 # le func
+    xor %rax, %rax
+    jmp fim_scan
 
 def_func:
     xor %rax, %rax
@@ -302,6 +306,10 @@ def_func:
     sub $'a', %al
     mov $18, %rcx
     mul %rcx
+
+    mov $tabela, %rsi
+    add %rax, %rsi
+    push %rsi ## %rsi tem o endereço da func
 
     add $2, %rdi
     cmpb $')', (%rdi)
@@ -330,16 +338,14 @@ def_func:
     xor %rcx, %rcx
     movb (%rdi), %cl # %cl tem o segundo parametro
 
-    cmpb $')', 1(%rdi)
+    inc %rdi
+    cmpb $')', (%rdi)
     je func_dois_p
 
     jmp erro_entrada
 
 func_zero_p:
     add $2, %rdi
-    mov $tabela, %rsi
-    add %rax, %rsi
-    push %rsi ## %rsi tem o endereço da func
 
     call verifica_numero
     cmp $1, %rax
@@ -396,12 +402,228 @@ func_zero_p_com_operador_escreve:
 
     xor %rax, %rax
     jmp fim_scan
+
 func_um_p:
+    add $2, %rdi
+    cmp %dl, (%rdi)
+    je func_p_primeiro
+    call verifica_numero
+    cmp $1, %rax
+    je erro_entrada
+
+    push %rdx
+    call le_operando
+    pop %rdx
+    cmpb $'\n', (%rdi)
+    je func_zero_p_sem_operador ## Se é um f(x)=20
+    movb (%rdi), %al
+    push %rax ## Empilha o operador
+    call verifica_operador
+    cmp $1, %rax
+    je erro_entrada
+    pop %rax
+    cmp $1, %rcx
+    jne func_zero_p_com_operador_escreve ## f(x)=20l
+
+
+    inc %rdi
+    cmp %dl, (%rdi)
+    je func_p_segundo
+
+    push %rax
+    call verifica_numero
+    cmp $1, %rax
+    je erro_entrada
+
+    sub $16, %rsp
+    movsd %xmm0, (%rsp)
+    call le_operando
+    movsd %xmm0, %xmm1
+    movsd (%rsp), %xmm0
+    add $16, %rsp
+
+    pop %rax
+    jmp func_zero_p_com_operador_escreve
+
+
+func_p_primeiro:
+    inc %rdi
+    cmpb $'\n', (%rdi)
+    je func_so_p
+    xor %rax, %rax
+    movb (%rdi), %al
+    push %rax
+    call verifica_operador
+    cmp $1, %rax
+    je erro_entrada
+    pop %rax
+    cmp $1, %rcx
+    je func_p_primeiro_escreve
+
+    inc %rdi
+    cmpb %dl, (%rdi)
+    je func_p_primeiro_segundo
+
+    push %rax
+    call verifica_numero
+    cmp $1, %rax
+    je erro_entrada
+    call le_operando
+
+    pop %rax
+    jmp func_p_primeiro_escreve
+
+
+func_so_p:
+    pop %rsi
+    movb $4, (%rsi)
+
+    xor %rax, %rax
+    jmp fim_scan
+
+
+func_p_primeiro_escreve:
+    pop %rsi
+    movb $5, (%rsi)
+    inc %rsi
+    movsd %xmm0, (%rsi)
+    inc %rsi
+    movb %al, (%rsi)
+
+    xor %rax, %rax
+    jmp fim_scan
+
+
+func_p_primeiro_segundo:
+    pop %rsi
+    movb $6, (%rsi)
+    add $9, %rsi
+    movb %al, (%rsi)
+
+func_p_segundo:
+    pop %rsi
+    movb $7, (%rsi)
+    inc %rsi
+    movsd %xmm0, (%rsi)
+
+    xor %rax, %rax
+    jmp fim_scan
 
 func_dois_p:
+    add $2, %rdi
+    call verifica_numero
+    cmp $0, %rax
+    je func_dois_p_um_inutil
+
+    cmpb %dl, (%rdi)
+    je func_xy
+    cmpb %cl, (%rdi)
+    je func_yx
+
+    jmp erro_entrada ## Não é X nem Y mas é letra
+
+func_dois_p_um_inutil:
+    push %rdx
+    push %rcx
+    push %rdi
+    call le_operando
+    cmpb $'\n', (%rdi)
+    je func_zero_p_sem_operador
+    inc %rdi
+    call verifica_numero
+    cmp $0, %rax
+    pop %rdi
+    je func_zero_p
+    pop %rcx
+    pop %rdx
+    cmpb %cl, (%rdi)
+    cmove %rcx, %rdx # Passa o segundo parametro para o primeiro e único
+    je func_um_p
+    cmpb %dl, (%rdi)
+    je func_um_p
+    jmp erro_entrada ## O segundo op não é num nem X nem Y
+
+func_xy:
+    inc %rdi
+    cmpb $'\n', (%rdi)
+    je func_so_p
+    push %rcx
+    movb (%rdi), %al
+    push %rax
+    call verifica_operador
+    cmp $1, %rax
+    je erro_entrada
+    cmp $0, %rcx
+    pop %rax
+    je func_p_primeiro_escreve ## não precisa do segundo operando
+    pop %rcx
+    inc %rdi
+    cmp %cl, (%rdi)
+    je func_xy_escreve
+    cmp %dl, (%rdi)
+    je func_p_primeiro_segundo
+
+    push %rax
+    call verifica_numero
+    cmp $1, %rax
+    je erro_entrada
+
+    # Não usa Y
+    call le_operando
+    pop %rax
+    jmp func_p_primeiro_escreve
+
+func_xy_escreve:
+    pop %rsi
+    movb $8, (%rsi)
+    add $9, %rsi
+    movb %al, (%rsi)
+
+    xor %rax, %rax
+    jmp fim_scan
+
+func_yx:
+
+    inc %rdi
+    cmpb $'\n', (%rdi)
+    cmove %rcx, %rdx
+    je func_so_p
+    push %rcx
+    movb (%rdi), %al
+    push %rax
+    call verifica_operador
+    cmp $1, %rax
+    je erro_entrada
+    cmp $0, %rcx
+    pop %rax
+    je func_p_primeiro_escreve ## não precisa do segundo operando
+    pop %rcx
+    inc %rdi
+    cmp %dl, (%rdi)
+    je func_yx_escreve
+    cmp %cl, (%rdi)
+    cmove %rcx, %rdx
+    je func_p_primeiro_segundo
+
+    push %rax
+    call verifica_numero
+    cmp $1, %rax
+    je erro_entrada
+
+    # Não usa X
+    call le_operando
+    pop %rax
+    jmp func_p_primeiro_escreve
+
+func_yx_escreve:
+    pop %rsi
+    movb $9, (%rsi)
+    add $9, %rsi
+    movb %al, (%rsi)
 
     xor %rax, %rax  # código para loopar
     jmp fim_scan
+
 
 exit:
     mov $1, %rax
