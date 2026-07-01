@@ -300,12 +300,12 @@ le_func:
     call busca_operando
     cmp $1, %rax
     je erro_entrada
-    jmp printa_func
-    #cmpb $'\n', 1(%rdi)
-    #je printa_func
+    
+    cmpb $'\n', 1(%rdi)
+    je printa_func
 
-    #inc %rdi
-    # fazer uma -> jmp corpo_calc
+    inc %rdi
+    jmp corpo_calc
     
 
 printa_func:
@@ -761,6 +761,7 @@ busca_operando:
 
 busca_numero:
     call le_operando
+    xor %rax, %rax
     jmp fim_busca_operando
 
 busca_letra:
@@ -981,8 +982,10 @@ fim_loop_divide_parte_frac:
 
 fim_parte_frac:
     movsd double_zero, %xmm2
-    ucomisd %xmm2, %xmm0
-    jb soma_negativo ##negativo
+    #ucomisd %xmm2, %xmm0
+    #jb soma_negativo ##negativo
+    cmp $1, %rcx #codigo de neg do le_inteiro
+    je soma_negativo
     addsd %xmm1, %xmm0
     jmp fim_le_operando
 soma_negativo:
@@ -1054,13 +1057,16 @@ fim_loop_multiplica_dez:
 fim_loop_desempilha_inteiro:
     movq %r11, %rax
 
+    xor %r9, %r9
     xor %rdx, %rdx
     popw %dx
     cmpw $'-', %dx
+    cmovne %r9, %rcx #cód de positivo
     jne fim_le_valor
 
 mult_neg:
     negq %rax
+    movq $1, %rcx #sinal de negativo para nao quebrar em -0.xxx
 
 fim_le_valor:
 
