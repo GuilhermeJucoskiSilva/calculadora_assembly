@@ -183,7 +183,7 @@ scan:
     mov $0, %rax
     mov $string_entrada, %rsi
     mov $1, %rdi
-    mov $20, %rdx
+    mov $100, %rdx
     syscall
 
     mov $string_entrada, %rdi
@@ -249,10 +249,9 @@ le_var:
     cmp $1, %rax
     je erro_entrada
 
-    cmpb $'\n', 1(%rdi)
+    cmpb $'\n', (%rdi)
     je print_var
 
-    inc %rdi
     jmp corpo_calc
 
 print_var:
@@ -275,6 +274,32 @@ def_var:
     add $2, %rdi
     push %rsi
     call busca_operando
+    cmpb $'\n', (%rdi)
+    je fim_def_var
+
+    movb (%rdi), %al
+    push %rax
+    call verifica_operador
+    cmp $1, %rax
+    je erro_entrada
+
+    cmp $1, %rcx
+    jne calc_def_var
+
+    inc %rdi
+    sub $16, %rsp
+    movsd %xmm0, (%rsp)
+
+    call busca_operando
+    movsd %xmm0, %xmm1
+    movsd (%rsp), %xmm0
+    add $16, %rsp
+
+calc_def_var:
+    pop %rax
+    call calculadora
+
+fim_def_var:
     pop %rsi
     movsd %xmm0, (%rsi)
 
@@ -296,23 +321,22 @@ loop_procura_igual:
     je def_func
 
 le_func:
-   
+
     call busca_operando
     cmp $1, %rax
     je erro_entrada
-    
-    cmpb $'\n', 1(%rdi)
+
+    cmpb $'\n', (%rdi)
     je printa_func
 
-    inc %rdi
     jmp corpo_calc
-    
+
 
 printa_func:
     call print_double
     xor %rax, %rax
     jmp fim_scan
-    
+
 def_func:
     xor %rax, %rax
     movb (%rdi), %al
@@ -404,16 +428,16 @@ func_zero_p_com_operador:
     add $16, %rsp
     jmp func_zero_p_com_operador_escreve
 
-func_zero_p_com_operador_escreve: 
+func_zero_p_com_operador_escreve:
 
     pop %rsi
     movb $3, (%rsi)
-    add $1, %rsi         
-    movsd %xmm0, (%rsi)  
-    add $8, %rsi         
-    movb %al, (%rsi)     
-    add $1, %rsi        
-    movsd %xmm1, (%rsi)  
+    add $1, %rsi
+    movsd %xmm0, (%rsi)
+    add $8, %rsi
+    movb %al, (%rsi)
+    add $1, %rsi
+    movsd %xmm1, (%rsi)
     xor %rax, %rax
     jmp fim_scan
 
@@ -784,12 +808,12 @@ busca_letra:
     cmpb $1, (%rsi)       # variável
     je busca_var
 
-    cmpb $'(', 1(%rdi)   
-    jne erro_letra        
+    cmpb $'(', 1(%rdi)
+    jne erro_letra
 
 
     cmpb $2, (%rsi)
-    je busca_var #busca funcao zero parâm sem operandos
+    je busca_f_var
     cmpb $3, (%rsi)
     je busca_f_zero_p
     cmpb $4, (%rsi)
@@ -809,118 +833,136 @@ busca_var:
     inc %rsi
     movsd (%rsi), %xmm0
     mov $0, %rax
+    inc %rdi
+    jmp fim_busca_operando
+
+busca_f_var:
+    inc %rsi
+    movsd (%rsi), %xmm0
+    mov $0, %rax
+    add $3, %rdi
     jmp fim_busca_operando
 
 busca_f_zero_p:
-    
-    inc %rsi          
-    movsd (%rsi), %xmm0  
-    add $8, %rsi        
-    movb (%rsi), %al     
-    add $1, %rsi         
-    movsd (%rsi), %xmm1  
+
+    inc %rsi
+    movsd (%rsi), %xmm0
+    add $8, %rsi
+    movb (%rsi), %al
+    add $1, %rsi
+    movsd (%rsi), %xmm1
 
     call calculadora
-    
+
+    add $3, %rdi
     mov $0, %rax
     jmp fim_busca_operando
 
 busca_f_so_p:
     add $2, %rdi
-    call le_operando
+    call busca_operando
     mov $0, %rax
+    inc %rdi
     jmp fim_busca_operando
 
 busca_pc:
     add $2, %rdi
     push %rsi
-    call le_operando
+    call busca_operando
     pop %rsi
-    
+
     inc %rsi
     movsd (%rsi), %xmm1
     add $8, %rsi
     movb (%rsi), %al
 
-    call calculadora    
-
+    call calculadora
+    inc %rdi
     mov $0, %rax
     jmp fim_busca_operando
 
 busca_p_p:
     inc %rsi
-    
+
     add $2, %rdi
     push %rsi
-    call le_operando
+    call busca_operando
     pop %rsi
     movsd %xmm0, %xmm1
 
     movb (%rsi), %al
 
     call calculadora
-
+    inc %rdi
     mov $0, %rax
     jmp fim_busca_operando
 
 busca_p_segundo:
     add $2, %rdi
     push %rsi
-    call le_operando
+    call busca_operando
     pop %rsi
     movsd %xmm0, %xmm1
-    
+
     inc %rsi
     movsd (%rsi), %xmm0
     add $8, %rsi
     movb (%rsi), %al
 
-    call calculadora    
-
+    call calculadora
+    inc %rdi
     mov $0, %rax
     jmp fim_busca_operando
 
 busca_xy:
     inc %rsi
-    
+
     add $2, %rdi
     push %rsi
-    call le_operando
+    call busca_operando
     pop %rsi
-    movsd %xmm0, %xmm7
+    sub $16, %rsp
+    movsd %xmm0, (%rsp)
 
     inc %rdi
 
     push %rsi
-    call le_operando
+    call busca_operando
     pop %rsi
-    
+
     movsd %xmm0, %xmm1
-    movsd %xmm7, %xmm0
+    movsd (%rsp), %xmm0
+    add $16, %rsp
 
     movb (%rsi), %al
 
     call calculadora
+    inc %rdi
     mov $0, %rax
     jmp fim_busca_operando
 busca_yx:
     inc %rsi
-    
+
     add $2, %rdi
     push %rsi
-    call le_operando
+    call busca_operando
     pop %rsi
-    movsd %xmm0, %xmm1
-    
+    sub $16, %rsp
+    movsd %xmm0, (%rsp)
+
+
     inc %rdi
 
     push %rsi
-    call le_operando
+    call busca_operando
+    movsd (%rsp), %xmm1
+    add $16, %rsp
     pop %rsi
 
     movb (%rsi), %al
 
     call calculadora
+    inc %rdi
     mov $0, %rax
     jmp fim_busca_operando
 erro_letra:
@@ -982,8 +1024,6 @@ fim_loop_divide_parte_frac:
 
 fim_parte_frac:
     movsd double_zero, %xmm2
-    #ucomisd %xmm2, %xmm0
-    #jb soma_negativo ##negativo
     cmp $1, %rcx #codigo de neg do le_inteiro
     je soma_negativo
     addsd %xmm1, %xmm0
@@ -1175,58 +1215,3 @@ fim_calc:
     mov %rbp, %rsp
     pop %rbp
     ret
-
-# f -> endereço rsi
-# ler 1 bytes
-# descobrir op code
-# dependendo do tipo a gente vai ler de um jeito
-
-# ============================================================================
-# Tabela de OpCodes da Estrutura de Memória
-# ----------------------------------------------------------------------------
-# 0 - Vazio / Nulo
-#     Posição de memória sem declaração válida. Qualquer tentativa de acessar
-#     uma letra associada a este opcode gera uma mensagem de erro.
-#     Exemplo: (qualquer letra não definida)
-#
-# 1 - Variável Simples
-#     Armazena um valor de ponto flutuante (8 bytes) imediatamente após o
-#     opcode. O valor é estático.
-#     Exemplo: a = 5
-#
-# 2 - Função sem Parâmetros
-#     Funciona como uma variável estática durante a busca, retornando um valor
-#     constante sem realizar operações.
-#     Exemplo: f() = 20
-#
-# 3 - Função sem Parâmetros (Expressão)
-#     Armazena operando 1, operador e operando 2. A expressão é avaliada toda
-#     vez que a função é chamada.
-#     Exemplo: f() = 20 + 10
-#
-# 4 - Função Identidade
-#     Retorna exatamente o parâmetro recebido, ignorando quaisquer operadores
-#     ou valores adicionais.
-#     Exemplo: f(x) = x
-#
-# 5 - Função (Parâmetro + Constante)
-#     A expressão inicia com o parâmetro, seguida de um operador matemático e
-#     uma constante.
-#     Exemplo: f(x) = x + 2
-#
-# 6 - Função (Parâmetro + Parâmetro)
-#     O parâmetro é utilizado em ambos os operandos da operação.
-#     Exemplo: f(x) = x * x
-#
-# 7 - Função (Constante + Parâmetro)
-#     A expressão inicia com uma constante, seguida do operador e do parâmetro.
-#     Exemplo: f(x) = 2 + x
-#
-# 8 - Função com 2 Parâmetros (Ordem XY)
-#     Utiliza os dois parâmetros exatamente na ordem em que foram declarados.
-#     Exemplo: f(x, y) = x - y
-#
-# 9 - Função com 2 Parâmetros (Ordem YX)
-#     Utiliza os dois parâmetros na ordem inversa da declaração.
-#     Exemplo: f(x, y) = y - x
-# ============================================================================
