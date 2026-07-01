@@ -50,6 +50,7 @@
     double_zero: .double 0.0
     double_um:   .double 1.0
     double_dez: .double 10.0
+    double_menos_um: .double -1.0
     mensagem_erro: .asciz "Entrada Inválida!\n"
     len_mensagem_erro = .-mensagem_erro
     bl: .asciz "\n"
@@ -204,7 +205,28 @@ divisao:
 exponenciacao:
     push %rbp
     mov %rsp, %rbp
+    movsd double_zero, %xmm2 # flag de negativo
+    movsd double_menos_um, %xmm3
 
+    ucomisd %xmm2, %xmm0
+    je exp_zero
+
+    ucomisd %xmm2, %xmm0
+    jb exp_negativo
+
+    jmp corpo_exponenciacao
+exp_zero:
+    movsd %xmm2, %xmm0
+    jmp fim_exponenciacao
+
+exp_negativo:
+    mulsd %xmm3, %xmm0
+    cvttsd2si %xmm1, %rax
+    test $1, %rax
+    jz corpo_exponenciacao
+    movsd double_um, %xmm2
+
+corpo_exponenciacao:
     fld1
     call empilha_xmm # st(1)
     fyl2x
@@ -223,6 +245,13 @@ exponenciacao:
     fstpl (%rsp)
     movsd (%rsp), %xmm0
     add $16, %rsp
+
+    ucomisd double_um, %xmm2
+    jne fim_exponenciacao
+
+    mulsd %xmm3, %xmm0
+
+fim_exponenciacao:
     mov %rbp, %rsp
     pop %rbp
     ret
@@ -698,12 +727,19 @@ busca_operando:
     ja busca_letra
 
 busca_numero:
+    call verifica_numero
+    cmp $1, %rax
+    je erro_busca
     call le_operando
     xor %rax, %rax
     jmp fim_busca_operando
 
 busca_letra:
 
+    cmpb $'a', (%rdi)
+    jb erro_busca
+    cmpb $'z', (%rdi)
+    ja erro_busca
     xor %rax, %rax
     movb (%rdi), %al
     sub $'a', %al # ID da letra 0 - 25
@@ -715,15 +751,15 @@ busca_letra:
     add %rax, %rsi
 
     cmpb $0, (%rsi)
-    je erro_letra
+    je erro_busca
     cmpb $9, (%rsi)
-    ja erro_letra
+    ja erro_busca
 
     cmpb $1, (%rsi)       # variável
     je busca_var
 
     cmpb $'(', 1(%rdi)
-    jne erro_letra
+    jne erro_busca
 
 
     cmpb $2, (%rsi)
@@ -767,6 +803,8 @@ busca_f_zero_p:
     movsd (%rsi), %xmm1
 
     call calculadora
+    ucomisd double_um, %xmm1
+    je erro_busca
 
     add $3, %rdi
     mov $0, %rax
@@ -791,6 +829,8 @@ busca_pc:
     movb (%rsi), %al
 
     call calculadora
+    ucomisd double_um, %xmm1
+    je erro_busca
     inc %rdi
     mov $0, %rax
     jmp fim_busca_operando
@@ -807,6 +847,8 @@ busca_p_p:
     movb (%rsi), %al
 
     call calculadora
+    ucomisd double_um, %xmm1
+    je erro_busca
     inc %rdi
     mov $0, %rax
     jmp fim_busca_operando
@@ -824,6 +866,8 @@ busca_p_segundo:
     movb (%rsi), %al
 
     call calculadora
+    ucomisd double_um, %xmm1
+    je erro_busca
     inc %rdi
     mov $0, %rax
     jmp fim_busca_operando
@@ -851,6 +895,8 @@ busca_xy:
     movb (%rsi), %al
 
     call calculadora
+    ucomisd double_um, %xmm1
+    je erro_busca
     inc %rdi
     mov $0, %rax
     jmp fim_busca_operando
@@ -876,10 +922,12 @@ busca_yx:
     movb (%rsi), %al
 
     call calculadora
+    ucomisd double_um, %xmm1
+    je erro_busca
     inc %rdi
     mov $0, %rax
     jmp fim_busca_operando
-erro_letra:
+erro_busca:
     mov $1, %rax
 
 
@@ -1076,28 +1124,55 @@ calculadora:
     jmp sucesso_calc
 
     prep_div:
+    ucomisd double_zero, %xmm1
+    je erro_calc
     call divisao
     jmp sucesso_calc
 
     prep_exp:
+    finit
     call exponenciacao
     jmp sucesso_calc
 
     prep_comb:
+    ucomisd double_zero, %xmm0
+    jb erro_calc
+    ucomisd double_zero, %xmm1
+    jb erro_calc
+    ucomisd %xmm0, %xmm1
+    ja erro_calc
     call combinacao
     jmp sucesso_calc
 
     prep_arranjo:
 
+    ucomisd double_zero, %xmm0
+    jb erro_calc
+    ucomisd double_zero, %xmm1
+    jb erro_calc
+    ucomisd %xmm0, %xmm1
+    ja erro_calc
     call arranjo
     jmp sucesso_calc
 
     prep_fatorial:
 
+    ucomisd double_zero, %xmm0
+    jb erro_calc
+
     call fatorial
     jmp sucesso_calc
 
     prep_log:
+
+    ucomisd double_zero, %xmm0
+    jbe erro_calc
+
+    ucomisd double_zero, %xmm1
+    jbe erro_calc
+
+    ucomisd double_um, %xmm1
+    je erro_calc
 
     call logaritmo
     jmp sucesso_calc
@@ -1108,10 +1183,14 @@ calculadora:
     jmp sucesso_calc
 
     prep_inverso:
+    ucomisd double_zero, %xmm0
+    je erro_calc
     call inverso
     jmp sucesso_calc
 
     prep_raiz:
+    ucomisd double_zero, %xmm0
+    jb erro_calc
     call raiz
     jmp sucesso_calc
 
@@ -1120,7 +1199,7 @@ sucesso_calc:
     jmp fim_calc
 
 erro_calc:
-    movsd double_um, %xmm0
+    movsd double_um, %xmm1
 
 fim_calc:
     mov %rbp, %rsp

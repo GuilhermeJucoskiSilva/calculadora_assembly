@@ -135,6 +135,8 @@ pega_segundo_op: # Aqui o segundo op pode ser var ou func
 
 calcula:
     call calculadora
+    ucomisd double_um, %xmm1
+    je erro_entrada
     call print_double
 
     xor %rax, %rax
@@ -183,10 +185,10 @@ def_var:
     mov $tabela, %rsi
     add %rax, %rsi
 
-    movb $1, (%rsi)
-    inc %rsi
     add $2, %rdi
     push %rsi
+    cmpb $'\n', (%rdi)
+    je erro_entrada
     call busca_operando
     cmpb $'\n', (%rdi)
     je fim_def_var
@@ -205,6 +207,8 @@ def_var:
     movsd %xmm0, (%rsp)
 
     call busca_operando
+    cmp $1, %rax
+    je erro_entrada
     movsd %xmm0, %xmm1
     movsd (%rsp), %xmm0
     add $16, %rsp
@@ -212,9 +216,13 @@ def_var:
 calc_def_var:
     pop %rax
     call calculadora
+    ucomisd double_um, %xmm1
+    je erro_entrada
 
 fim_def_var:
     pop %rsi
+    movb $1, (%rsi)
+    inc %rsi
     movsd %xmm0, (%rsi)
 
     xor %rax, %rax
