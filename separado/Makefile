@@ -1,17 +1,21 @@
-# Nome do executável final
-TARGET = trab2
-
-# Compilador e flags
 CC = gcc
 CFLAGS = -no-pie -g
 
-# Seus arquivos fonte
-SRCS = trab2.s libcalc.s
+TRAB1 = trab1
+TRAB2 = trab2
 
-# Regra padrão
+TRAB1_SRCS = trab1.s libcalc.s
+TRAB2_SRCS = trab2.s libcalc.s
+
 all:
-	$(CC) $(CFLAGS) $(SRCS) -o $(TARGET)
+	$(CC) $(CFLAGS) $(TRAB1_SRCS) -o $(TRAB1)
+	$(CC) $(CFLAGS) $(TRAB2_SRCS) -o $(TRAB2)
 
-# Regra para limpar o executável
+$(TRAB1):
+	$(CC) $(CFLAGS) $(TRAB1_SRCS) -o $(TRAB1)
+
+$(TRAB2):
+	$(CC) $(CFLAGS) $(TRAB2_SRCS) -o $(TRAB2)
+
 clean:
-	rm -f $(TARGET)
+	rm -f $(TRAB1) $(TRAB2)
