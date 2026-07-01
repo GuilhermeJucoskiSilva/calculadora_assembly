@@ -234,6 +234,8 @@ nao_numero:
     cmpl $0x74697865, %eax # exit ao contrario kkkkkkkkk
     je exit
 
+    cmpb $'a', (%rdi)
+    jb erro_entrada
     cmpb $'z', (%rdi)
     ja erro_entrada
 
@@ -1171,19 +1173,16 @@ calculadora:
 
     prep_comb:
     call combinacao
-    cvtsi2sd %rax, %xmm0
     jmp sucesso_calc
 
     prep_arranjo:
 
     call arranjo
-    cvtsi2sd %rax, %xmm0
     jmp sucesso_calc
 
     prep_fatorial:
 
     call fatorial
-    cvtsi2sd %rax, %xmm0
     jmp sucesso_calc
 
     prep_log:

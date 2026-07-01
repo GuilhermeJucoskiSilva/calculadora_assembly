@@ -225,7 +225,7 @@ prep_comb:
     add $16, %rsp
 
     call combinacao
-    call print_int
+    call print_double
     jmp calculadora_fim
 
 prep_arranjo:
@@ -246,7 +246,7 @@ prep_arranjo:
     add $16, %rsp
 
     call arranjo
-    call print_int
+    call print_double
     jmp calculadora_fim
 
 prep_fatorial:
@@ -261,7 +261,7 @@ prep_fatorial:
     add $16, %rsp
 
     call fatorial
-    call print_int
+    call print_double
     jmp calculadora_fim
 
 prep_prox_primo:
@@ -456,63 +456,57 @@ combinacao:
     sub $16, %rsp
     movsd %xmm1, (%rsp)
     call arranjo
+    movsd %xmm0, %xmm1
     movsd (%rsp), %xmm0
-    add $16, %rsp #aqui rax = arranjo e xmm0 = r
+    movsd %xmm1, (%rsp) # troca os dois
 
-    push %rax
-    call fatorial
-    movq %rax, %rcx
-    pop %rax #aqui rax = arranjo e rcx = r!
-
-    xor %rdx, %rdx
-    divq %rcx
+    call fatorial ## xmm0 = r!
+    movsd (%rsp), %xmm1
+    add $16, %rsp #aqui xmm0 = arranjo e xmm1 = r
+    divsd %xmm0, %xmm1
+    movsd %xmm1, %xmm0
 
     mov %rbp, %rsp
     pop %rbp
     ret
 
-# Calcula o arranjo simples entre dois operandos e armazena em %rax
+# Calcula o arranjo simples entre dois operandos e armazena em %xmm0
 arranjo:
     push %rbp
     mov %rsp, %rbp
 
-    sub $16, %rsp
-    movsd %xmm1, (%rsp)
-    call fatorial        # Retorna n! em %rax
-    movsd (%rsp), %xmm1
-    add $16, %rsp
+    movsd %xmm0, %xmm3
+    subsd %xmm1, %xmm3 #xmm3 = n - r
 
-    subsd %xmm1, %xmm0   # %xmm0 = n - r
-
-    push %rax
     call fatorial
-    movq %rax, %rcx
-    pop %rax #rax = n! e rcx = (n-r)!
+    movsd %xmm0, %xmm4 # xmm4 = n!
+    movsd %xmm3, %xmm0
+    call fatorial ## xmm0 = (n-r)!
 
-    xor %rdx, %rdx
-    div %rcx
+    divsd %xmm0, %xmm4
+    movsd %xmm4, %xmm0
+    roundsd $0x00, %xmm0, %xmm0 # Arredonda para o mais próximo
 
     mov %rbp, %rsp
     pop %rbp
     ret
 
-# Calcula o fatorial do operando armazena em %rax
+# Calcula o fatorial do operando armazena em %xmm0
 # Os operadores devem ser inteiros e não negativos
 fatorial:
     push %rbp
     mov %rsp, %rbp
-    call empilha_xmm
-    call converte_float2int # Salva em %rax
-    movq %rax, %rcx
-    movq %rax, %r8
-    mov $1, %rax
+    roundsd $0x01, %xmm0, %xmm0
+    movsd double_um, %xmm1 # Acumulador
+    movsd double_um, %xmm2
 loop_fat:
-    cmp $1, %r8
-    jbe fim_loop_fat
-    mulq %r8
-    subq $1, %r8
+    ucomisd %xmm0, %xmm2
+    ja fim_loop_fat
+    mulsd %xmm0, %xmm1
+    subsd %xmm2, %xmm0
     jmp loop_fat
 fim_loop_fat:
+    movsd %xmm1, %xmm0
     mov %rbp, %rsp
     pop %rbp
     ret
