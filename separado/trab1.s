@@ -48,11 +48,11 @@ calculadora:
     push %rbp
     mov %rsp, %rbp
     finit
-    call le_operando_c # Está em operando
-
+    call le_operando_c ## Está em operando
 
 loop_operador:
     call le_operador
+    xor %rax, %rax
     mov operador, %al
     # IFs
 

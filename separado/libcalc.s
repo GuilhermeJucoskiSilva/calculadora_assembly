@@ -1173,7 +1173,7 @@ calculadora:
 
     ucomisd double_um, %xmm1
     je erro_calc
-
+    finit
     call logaritmo
     jmp sucesso_calc
 
@@ -1185,6 +1185,7 @@ calculadora:
     prep_inverso:
     ucomisd double_zero, %xmm0
     je erro_calc
+    finit
     call inverso
     jmp sucesso_calc
 
