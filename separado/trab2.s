@@ -301,6 +301,11 @@ le_func:
     cmp $1, %rax
     je erro_entrada
     jmp printa_func
+    #cmpb $'\n', 1(%rdi)
+    #je printa_func
+
+    #inc %rdi
+    # fazer uma -> jmp corpo_calc
     
 
 printa_func:
@@ -588,7 +593,7 @@ func_xy:
 func_xy_escreve:
     pop %rsi
     movb $8, (%rsi)
-    add $9, %rsi
+    inc %rsi
     movb %al, (%rsi)
 
     xor %rax, %rax
@@ -630,7 +635,7 @@ func_yx:
 func_yx_escreve:
     pop %rsi
     movb $9, (%rsi)
-    add $9, %rsi
+    inc %rsi
     movb %al, (%rsi)
 
     xor %rax, %rax  # código para loopar
@@ -794,10 +799,10 @@ busca_letra:
     je busca_p_p
     cmpb $7, (%rsi)
     je busca_p_segundo
-    #cmpb $8, (%rsi)
-    #je
-    #cmpb $9, (%rsi)
-    #je
+    cmpb $8, (%rsi)
+    je busca_xy
+    cmpb $9, (%rsi)
+    je busca_yx
 
 busca_var:
     inc %rsi
@@ -874,6 +879,49 @@ busca_p_segundo:
     mov $0, %rax
     jmp fim_busca_operando
 
+busca_xy:
+    inc %rsi
+    
+    add $2, %rdi
+    push %rsi
+    call le_operando
+    pop %rsi
+    movsd %xmm0, %xmm7
+
+    inc %rdi
+
+    push %rsi
+    call le_operando
+    pop %rsi
+    
+    movsd %xmm0, %xmm1
+    movsd %xmm7, %xmm0
+
+    movb (%rsi), %al
+
+    call calculadora
+    mov $0, %rax
+    jmp fim_busca_operando
+busca_yx:
+    inc %rsi
+    
+    add $2, %rdi
+    push %rsi
+    call le_operando
+    pop %rsi
+    movsd %xmm0, %xmm1
+    
+    inc %rdi
+
+    push %rsi
+    call le_operando
+    pop %rsi
+
+    movb (%rsi), %al
+
+    call calculadora
+    mov $0, %rax
+    jmp fim_busca_operando
 erro_letra:
     mov $1, %rax
 
