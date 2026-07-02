@@ -915,9 +915,9 @@ busca_yx:
 
     push %rsi
     call busca_operando
+    pop %rsi
     movsd (%rsp), %xmm1
     add $16, %rsp
-    pop %rsi
 
     movb (%rsi), %al
 
